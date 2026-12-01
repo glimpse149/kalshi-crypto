@@ -1,0 +1,50 @@
+name: crypto paper (Rule A HYPE ranges + Rule B XRP/DOGE)
+
+# Main trigger: cron-job.org, every hour at :28 (POST to this workflow's dispatches endpoint).
+# Backup: GitHub's own schedule at :18. GitHub often starts late; the bot waits until :30
+# if it is early, and only settles (no new trades) if it lands outside :22-:36.
+# Two runs in the same hour can't double-buy: each market is entered at most once.
+on:
+  schedule:
+    - cron: "18 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "run, report, or dry"
+        required: false
+        default: "run"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: crypto-paper
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Paper trade (no real orders)
+        env:
+          UPDATES_TELEGRAM_BOT_TOKEN: ${{ secrets.UPDATES_TELEGRAM_BOT_TOKEN }}
+          UPDATES_TELEGRAM_CHAT_ID: ${{ secrets.UPDATES_TELEGRAM_CHAT_ID }}
+        run: python -m crypto_paper.bot ${{ inputs.mode || 'run' }}
+      - name: Save trades
+        if: always()
+        run: |
+          git config user.name "crypto-paper"
+          git config user.email "crypto-paper@users.noreply.github.com"
+          git add crypto_paper/trades.csv crypto_paper/state.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "crypto paper $(date -u +%FT%H:%M)"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((RANDOM % 10 + 5)); done
+          exit 1

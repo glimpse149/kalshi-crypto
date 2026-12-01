@@ -1,0 +1,32 @@
+# kalshi-crypto
+
+**Paper-trading** bot for Kalshi crypto markets. It reads public Kalshi prices, logs simulated trades,
+and sends a daily summary to the *updates* Telegram bot. It never places orders and needs no Kalshi API key.
+
+Rules come from the Nov 30, 2026 strategy search: about 25,000 variations tested on 21 days of every
+15-minute and hourly crypto market, then checked on 16 earlier days the search never saw.
+Full write-up is in the KALSHI project (`crypto_strategy_search_v1.md`).
+
+| Rule | Market | When | What | Backtest (10 contracts) |
+|---|---|---|---|---|
+| **A** | HYPE hourly ranges (`KXHYPE`) | ~30 min before the hour closes | buy YES on every bracket priced 5–20¢ | +$453 / 21 days, holdout +$380 / 16 days |
+| **B** | XRP + DOGE hourly above/below (`KXXRPD`, `KXDOGED`) | ~30 min before close | buy the favorite at 97–99.5¢, one per coin per hour | weak: flat on holdout, watch only |
+
+## How it trades (paper)
+- Up to **10 contracts** per trade, filled by walking the **live order book**: you pay the real asks, plus the Kalshi taker fee.
+  If fewer than 10 are available inside the price band, it takes what's there and logs the real size. If there are none, it logs `nofill`.
+  (The backtest assumed 10 always fill, so the real fill sizes are part of what this bot is testing.)
+- Hold to settlement. Each market is entered at most once.
+
+## Schedule
+- `.github/workflows/crypto-paper.yml` runs hourly. Main trigger: **cron-job.org at :28** every hour. Backup: GitHub schedule at :18.
+  The bot waits until :30 if it starts early, enters only between :22 and :36, and otherwise just settles finished trades.
+- Daily Telegram summary on the first run after 9pm ET. Manual run: Actions → crypto paper → Run workflow → mode `report`.
+
+## Files
+- `crypto_paper/bot.py`: the bot (`python -m crypto_paper.bot run | report | dry`)
+- `crypto_paper/trades.csv`: every paper trade (created on first run)
+- `research/`: the backtest and strategy-search scripts
+
+## Secrets (Settings → Secrets and variables → Actions)
+`UPDATES_TELEGRAM_BOT_TOKEN`, `UPDATES_TELEGRAM_CHAT_ID`: same values as in kalshi-sports-dip.
