@@ -293,11 +293,16 @@ def send(text: str, live: bool = False) -> None:
         token, chat = os.getenv("TELEGRAM_BOT_TOKEN").strip(), os.getenv("TELEGRAM_CHAT_ID").strip()
     if not (token and chat):
         print("[telegram not configured]\n" + text); return
-    try:
-        requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                      json={"chat_id": chat, "text": text[:4000]}, timeout=20).raise_for_status()
-    except Exception as e:
-        print(f"[telegram failed] {e}\n{text}")
+    for i in range(4):                      # retry network hiccups (e.g. 'connection reset')
+        try:
+            requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
+                          json={"chat_id": chat, "text": text[:4000]}, timeout=20).raise_for_status()
+            return
+        except Exception as e:
+            if i == 3:
+                print(f"[telegram failed] {e}\n{text}")
+            else:
+                time.sleep(3 * (i + 1))
 
 
 # ------------------------------------------------------------------ main
