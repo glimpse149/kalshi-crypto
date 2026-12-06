@@ -43,6 +43,9 @@ def fake_api(now, results):
 
 
 def test_full_cycle(tmp_path, monkeypatch):
+    monkeypatch.setitem(bot.RULES["A"], "enabled", True)
+    monkeypatch.setitem(bot.RULES["A"], "contracts", 10)
+    monkeypatch.setitem(bot.RULES["B"], "contracts", 10)
     monkeypatch.setattr(bot, "TRADES", str(tmp_path / "t.csv"))
     monkeypatch.setattr(bot, "STATE", str(tmp_path / "s.json"))
     now = 1_800_000_000
@@ -76,3 +79,10 @@ def test_full_cycle(tmp_path, monkeypatch):
 def test_fee_matches_kalshi():
     assert bot.fee(0.98, 10) == 0.02
     assert bot.fee(0.12, 10) == 0.08
+
+
+def test_rule_a_off_and_b_sizes_up():
+    assert bot.RULES["A"]["enabled"] is False
+    assert bot.RULES["B"]["enabled"] is True and bot.RULES["B"]["contracts"] == 100
+    txt = bot.report_text([], datetime(2026, 12, 6).date())
+    assert "Rule B" in txt and "Rule A" not in txt

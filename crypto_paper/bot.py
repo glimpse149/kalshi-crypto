@@ -44,9 +44,11 @@ WINDOW_EARLY, WINDOW_TARGET, WINDOW_LATE = 38, 30, 24   # i.e. enter between :22
 REPORT_HOUR_ET = 21
 
 RULES = {
-    "A": {"label": "Rule A · HYPE ranges, buy YES 5–20¢", "series": ["KXHYPE"], "lo": 0.05, "hi": 0.20},
+    # Rule A turned off Dec 6, 2026: lost -$232 in 5 days live; its backtest edge came from a look-ahead bias.
+    "A": {"label": "Rule A · HYPE ranges, buy YES 5–20¢", "series": ["KXHYPE"], "lo": 0.05, "hi": 0.20,
+          "enabled": False, "contracts": 10},
     "B": {"label": "Rule B · XRP/DOGE above/below, favorite 97–99.5¢", "series": ["KXXRPD", "KXDOGED"],
-          "lo": 0.97, "hi": 0.995},
+          "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100},
 }
 COIN = {"KXHYPE": "HYPE", "KXXRPD": "XRP", "KXDOGED": "DOGE"}
 FIELDS = ["rule", "coin", "event", "ticker", "bracket", "side", "contracts", "price", "fee", "cost",
@@ -175,7 +177,7 @@ def enter(picks: list[dict], now: int, have: set) -> list[dict]:
         if (p["rule"], p["ticker"]) in have:
             continue
         cfg = RULES[p["rule"]]
-        got = fill(p["ticker"], p["side"], CONTRACTS, cfg["hi"] if p["rule"] == "A" else cfg["hi"] - 0.0001)
+        got = fill(p["ticker"], p["side"], cfg.get("contracts", CONTRACTS), cfg["hi"] if p["rule"] == "A" else cfg["hi"] - 0.0001)
         row = {"rule": p["rule"], "coin": p["coin"], "event": p["event"], "ticker": p["ticker"],
                "bracket": p["bracket"], "side": p["side"], "contracts": got[1] if got else 0,
                "entry_time": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"),
@@ -250,6 +252,8 @@ def stats(rs: list[dict]) -> dict:
 def report_text(rows: list[dict], day_et) -> str:
     out = [f"🪙 Crypto paper bot — {day_et:%a %b %-d}"]
     for rule, cfg in RULES.items():
+        if not cfg.get("enabled", True):
+            continue
         rr = [r for r in rows if r["rule"] == rule]
         today = [r for r in rr if r["status"] == "settled"
                  and datetime.fromisoformat(r["close_time"]).astimezone(ET).date() == day_et]
@@ -312,7 +316,7 @@ def main(argv: list[str]) -> None:
     if cmd == "dry":
         for rule in RULES:
             for p in candidates(rule, now):
-                got = fill(p["ticker"], p["side"], CONTRACTS, RULES[rule]["hi"])
+                got = fill(p["ticker"], p["side"], cfg.get("contracts", CONTRACTS), RULES[rule]["hi"])
                 print(rule, p["coin"], p["ticker"], p["bracket"], p["side"], "quote", p["quoted"],
                       "fill", got and (round(got[0], 4), got[1]), f"{p['mins']}m left")
         return
@@ -321,7 +325,7 @@ def main(argv: list[str]) -> None:
     added = []
     if force or WINDOW_LATE <= mins_to_close <= WINDOW_EARLY:
         have = {(r["rule"], r["ticker"]) for r in rows}
-        for rule in RULES:
+        for rule in [r for r, c in RULES.items() if c.get("enabled", True)]:
             try:
                 added += enter(candidates(rule, now), now, have)
             except Exception as e:      # one rule failing shouldn't stop the other
