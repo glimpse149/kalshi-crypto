@@ -43,6 +43,7 @@ jobs:
           # Real money for Rule B (crypto_paper/live.py). LIVE_MODE: off | demo | live (default off)
           LIVE_MODE: ${{ vars.LIVE_MODE || 'off' }}
           CRYPTO_LIVE_FROM: ${{ vars.CRYPTO_LIVE_FROM }}
+          CRYPTO_START_EQUITY: ${{ vars.CRYPTO_START_EQUITY }}
           KALSHI_API_KEY_ID: ${{ secrets.KALSHI_API_KEY_ID }}
           KALSHI_PRIVATE_KEY: ${{ secrets.KALSHI_PRIVATE_KEY }}
           KALSHI_DEMO_KEY_ID: ${{ secrets.KALSHI_DEMO_KEY_ID }}

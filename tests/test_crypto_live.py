@@ -123,3 +123,12 @@ def test_from_env_requires_keys_and_start(monkeypatch):
         monkeypatch.delenv(k, raising=False)
     with pytest.raises(live.LiveError):
         live.from_env()
+
+
+def test_summary_title_and_crypto_equity(monkeypatch):
+    from datetime import date
+    monkeypatch.setenv("CRYPTO_START_EQUITY", "450")
+    a = FakeAuth(settlements=[st("KXXRPD-26DEC0711-T1", 10000, 98.0)])
+    lines = live.summary_lines("live", a, SINCE, date(2026, 12, 7))
+    assert lines[0] == "🪙 Crypto" and not any("LIVE" in l for l in lines)
+    assert "Crypto equity: $451.89 (start $450.00, +1.89)" in lines

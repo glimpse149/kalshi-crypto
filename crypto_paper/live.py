@@ -245,7 +245,7 @@ def run(mode: str, auth, since: datetime, picks: list[dict], ask_levels, log=pri
         except LiveError as e:
             out["skipped"].append((t, "order error")); log(f"ORDER ERROR {t}: {e}")
             if alert:
-                alert(f"Crypto {mode} bot: order failed for {t}: {str(e)[:200]}")
+                alert(f"{title(mode)}: order failed for {t}: {str(e)[:200]}")
             continue
         held.add(t); held_events.add(ev)
         filled = int(o.get("filled") or 0)
@@ -255,11 +255,24 @@ def run(mode: str, auth, since: datetime, picks: list[dict], ask_levels, log=pri
     return out
 
 
+def title(mode: str = "live") -> str:
+    """Message title. The weather bot's Telegram is real money only, so live needs no label."""
+    return "🪙 Crypto" + (" (DEMO)" if mode == "demo" else "")
+
+
+def start_equity() -> float | None:
+    """Crypto's share of the account (repository variable CRYPTO_START_EQUITY)."""
+    try:
+        v = os.environ.get("CRYPTO_START_EQUITY")
+        return float(v) if v not in (None, "") else None
+    except ValueError:
+        return None
+
+
 def summary_lines(mode: str, auth, since: datetime, day_et) -> list[str]:
     from zoneinfo import ZoneInfo
     et = ZoneInfo("America/New_York")
-    head = "🔴 LIVE money" if mode == "live" else "DEMO (fake exchange)"
-    out = [f"{head} · Rule B · {LIVE_CONTRACTS} contracts"]
+    out = [title(mode)]
     try:
         rows = crypto_results(auth.settlements(), since)
         positions = auth.positions()
@@ -271,6 +284,9 @@ def summary_lines(mode: str, auth, since: datetime, day_et) -> list[str]:
     out.append(f"Today: ${sum(r['pnl'] for r in today):+.2f} · {w} won / {len(today) - w} lost")
     out.append(f"Since {since.astimezone(et):%b %-d}: ${pnl:+.2f} on {len(rows)} trades · "
                f"{sum(not r['won'] for r in rows)} losses · open now {sum(1 for p in positions if mine(p.get('ticker')) and _num(p, 'position_fp', 'position'))}")
+    se = start_equity()
+    if se is not None:
+        out.append(f"Crypto equity: ${se + pnl:.2f} (start ${se:.2f}, {pnl:+.2f})")
     if pnl <= -STOP_LOSS:
         out.append(f"STOPPED: down ${-pnl:.2f} (limit ${STOP_LOSS:.0f}). Review, then set CRYPTO_LIVE_FROM to now to re-arm.")
     else:

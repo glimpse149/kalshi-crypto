@@ -319,7 +319,7 @@ def main(argv: list[str]) -> None:
         lmode, auth, since = "error", None, None
         print(f"live setup error: {e}")
         if cmd in ("run", "check"):
-            send(f"Crypto live bot can't start: {str(e)[:200]}", live=True)
+            send(f"{live.title()}: can't start: {str(e)[:200]}", live=True)
 
     def live_lines():
         if lmode in ("demo", "live") and auth:
@@ -328,17 +328,17 @@ def main(argv: list[str]) -> None:
 
     if cmd == "check":
         if not auth:
-            send(f"Crypto live check: LIVE_MODE={lmode}, no keys in use.", live=True); return
+            send(f"{live.title()} check: LIVE_MODE={lmode}, no keys in use.", live=True); return
         try:
-            send(f"Crypto live check OK ({lmode}): cash ${auth.balance():.2f}" + live_lines(), live=True)
+            send(f"{live.title(lmode)} check OK: account cash ${auth.balance():.2f}" + live_lines(), live=True)
         except Exception as e:
-            send(f"Crypto live check FAILED ({lmode}): {str(e)[:200]}", live=True)
+            send(f"{live.title(lmode)} check FAILED: {str(e)[:200]}", live=True)
         return
 
     if cmd == "report":
         send(report_text(rows, datetime.now(ET).date()))
         if live_lines():
-            send("🪙 Crypto" + live_lines(), live=True)
+            send(live_lines().strip(), live=True)
         return
 
     now = int(time.time())
@@ -377,15 +377,15 @@ def main(argv: list[str]) -> None:
                     picks_b = candidates("B", now)
                 res = live.run(lmode, auth, since, picks_b, ask_levels, alert=lambda t: send(t, live=True))
                 if res["stopped"] and state.get("stop_alert") != datetime.now(ET).date().isoformat():
-                    send(f"Crypto {lmode} bot STOPPED: {res['stopped']}. Review, then set CRYPTO_LIVE_FROM to now to re-arm.", live=True)
+                    send(f"{live.title(lmode)} STOPPED: {res['stopped']}. Review, then set CRYPTO_LIVE_FROM to now to re-arm.", live=True)
                     state["stop_alert"] = datetime.now(ET).date().isoformat()
                 if res["placed"]:
-                    send(f"Crypto {lmode}: " + "; ".join(
+                    send(f"{live.title(lmode)}: bought " + "; ".join(
                         f"{x['filled']}/{x['asked']} {x['side'].upper()} {x['ticker']} ≤{x['limit'] * 100:.1f}¢"
                         for x in res["placed"]), live=True)
             except Exception as e:
                 print(f"live failed: {e}")
-                send(f"Crypto {lmode} bot error: {str(e)[:200]}", live=True)
+                send(f"{live.title(lmode)} error: {str(e)[:200]}", live=True)
     else:
         print(f"{mins_to_close:.1f} min to close: outside entry window, settle only")
     rows += added
@@ -399,7 +399,7 @@ def main(argv: list[str]) -> None:
     if now_et.hour >= REPORT_HOUR_ET and state.get("last_report") != now_et.date().isoformat():
         send(report_text(rows, now_et.date()))
         if live_lines():
-            send("🪙 Crypto" + live_lines(), live=True)
+            send(live_lines().strip(), live=True)
         state["last_report"] = now_et.date().isoformat()
     state["last_run"] = now_et.isoformat(timespec="seconds")
     json.dump(state, open(STATE, "w"), indent=1)
