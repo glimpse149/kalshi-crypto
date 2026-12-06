@@ -17,6 +17,9 @@ Usage:
   python -m crypto_paper.bot run --force  # ignore the time window (testing)
   python -m crypto_paper.bot report       # send the summary now
   python -m crypto_paper.bot dry          # show what it would buy right now, save nothing
+  python -m crypto_paper.bot check        # test the Kalshi API keys, send balance to Telegram
+
+Real money for Rule B lives in crypto_paper/live.py (off unless LIVE_MODE is demo or live).
 """
 from __future__ import annotations
 
@@ -300,8 +303,31 @@ def main(argv: list[str]) -> None:
     rows = load()
     state = load_state()
 
+    from . import live
+    try:
+        lmode, auth, since = live.from_env()
+    except Exception as e:
+        lmode, auth, since = "error", None, None
+        print(f"live setup error: {e}")
+        if cmd in ("run", "check"):
+            send(f"Crypto live bot can't start: {str(e)[:200]}")
+
+    def live_lines():
+        if lmode in ("demo", "live") and auth:
+            return "\n\n" + "\n".join(live.summary_lines(lmode, auth, since, datetime.now(ET).date()))
+        return ""
+
+    if cmd == "check":
+        if not auth:
+            send(f"Crypto live check: LIVE_MODE={lmode}, no keys in use."); return
+        try:
+            send(f"Crypto live check OK ({lmode}): balance ${auth.balance():.2f}" + live_lines())
+        except Exception as e:
+            send(f"Crypto live check FAILED ({lmode}): {str(e)[:200]}")
+        return
+
     if cmd == "report":
-        send(report_text(rows, datetime.now(ET).date()))
+        send(report_text(rows, datetime.now(ET).date()) + live_lines())
         return
 
     now = int(time.time())
@@ -314,9 +340,9 @@ def main(argv: list[str]) -> None:
         mins_to_close = WINDOW_TARGET
 
     if cmd == "dry":
-        for rule in RULES:
+        for rule in [r for r, c in RULES.items() if c.get("enabled", True)]:
             for p in candidates(rule, now):
-                got = fill(p["ticker"], p["side"], cfg.get("contracts", CONTRACTS), RULES[rule]["hi"])
+                got = fill(p["ticker"], p["side"], RULES[rule].get("contracts", CONTRACTS), RULES[rule]["hi"])
                 print(rule, p["coin"], p["ticker"], p["bracket"], p["side"], "quote", p["quoted"],
                       "fill", got and (round(got[0], 4), got[1]), f"{p['mins']}m left")
         return
@@ -325,11 +351,30 @@ def main(argv: list[str]) -> None:
     added = []
     if force or WINDOW_LATE <= mins_to_close <= WINDOW_EARLY:
         have = {(r["rule"], r["ticker"]) for r in rows}
+        picks_b = None
         for rule in [r for r, c in RULES.items() if c.get("enabled", True)]:
             try:
-                added += enter(candidates(rule, now), now, have)
+                picks = candidates(rule, now)
+                if rule == "B":
+                    picks_b = picks
+                added += enter(picks, now, have)
             except Exception as e:      # one rule failing shouldn't stop the other
                 print(f"rule {rule} failed: {e}")
+        if lmode in ("demo", "live") and auth:
+            try:
+                if picks_b is None:
+                    picks_b = candidates("B", now)
+                res = live.run(lmode, auth, since, picks_b, ask_levels, alert=send)
+                if res["stopped"] and state.get("stop_alert") != datetime.now(ET).date().isoformat():
+                    send(f"Crypto {lmode} bot STOPPED: {res['stopped']}. Review, then set CRYPTO_LIVE_FROM to now to re-arm.")
+                    state["stop_alert"] = datetime.now(ET).date().isoformat()
+                if res["placed"]:
+                    send(f"Crypto {lmode}: " + "; ".join(
+                        f"{x['filled']}/{x['asked']} {x['side'].upper()} {x['ticker']} ≤{x['limit'] * 100:.1f}¢"
+                        for x in res["placed"]))
+            except Exception as e:
+                print(f"live failed: {e}")
+                send(f"Crypto {lmode} bot error: {str(e)[:200]}")
     else:
         print(f"{mins_to_close:.1f} min to close: outside entry window, settle only")
     rows += added
@@ -341,7 +386,7 @@ def main(argv: list[str]) -> None:
     # daily report: first run at/after 9pm ET that hasn't reported today
     now_et = datetime.now(ET)
     if now_et.hour >= REPORT_HOUR_ET and state.get("last_report") != now_et.date().isoformat():
-        send(report_text(rows, now_et.date()))
+        send(report_text(rows, now_et.date()) + live_lines())
         state["last_report"] = now_et.date().isoformat()
     state["last_run"] = now_et.isoformat(timespec="seconds")
     json.dump(state, open(STATE, "w"), indent=1)

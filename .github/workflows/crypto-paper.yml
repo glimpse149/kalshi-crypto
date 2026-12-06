@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "run, report, or dry"
+        description: "run, report, dry, or check (test API keys)"
         required: false
         default: "run"
 
@@ -33,10 +33,17 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Paper trade (no real orders)
+      - name: Paper trade + live Rule B (real orders only if LIVE_MODE=live)
         env:
           UPDATES_TELEGRAM_BOT_TOKEN: ${{ secrets.UPDATES_TELEGRAM_BOT_TOKEN }}
           UPDATES_TELEGRAM_CHAT_ID: ${{ secrets.UPDATES_TELEGRAM_CHAT_ID }}
+          # Real money for Rule B (crypto_paper/live.py). LIVE_MODE: off | demo | live (default off)
+          LIVE_MODE: ${{ vars.LIVE_MODE || 'off' }}
+          CRYPTO_LIVE_FROM: ${{ vars.CRYPTO_LIVE_FROM }}
+          KALSHI_API_KEY_ID: ${{ secrets.KALSHI_API_KEY_ID }}
+          KALSHI_PRIVATE_KEY: ${{ secrets.KALSHI_PRIVATE_KEY }}
+          KALSHI_DEMO_KEY_ID: ${{ secrets.KALSHI_DEMO_KEY_ID }}
+          KALSHI_DEMO_PRIVATE_KEY: ${{ secrets.KALSHI_DEMO_PRIVATE_KEY }}
         run: python -m crypto_paper.bot ${{ inputs.mode || 'run' }}
       - name: Save trades
         if: always()

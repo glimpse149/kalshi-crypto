@@ -30,3 +30,14 @@ Full write-up is in the KALSHI project (`crypto_strategy_search_v1.md`).
 
 ## Secrets (Settings → Secrets and variables → Actions)
 `UPDATES_TELEGRAM_BOT_TOKEN`, `UPDATES_TELEGRAM_CHAT_ID`: same values as in kalshi-sports-dip.
+
+## Real money (Rule B only) — `crypto_paper/live.py`
+Off unless the repository **variable** `LIVE_MODE` is `demo` or `live`. The paper bot keeps running next to it.
+- **100 contracts** per trade, only at 97–99¢, only what the order book offers (limit order, expires in 60s).
+- One position per coin per hour. Crypto money in open positions is capped at **$450**, so the weather bot's $1,100 stays free.
+- **Stop:** no new orders once crypto P&L since `CRYPTO_LIVE_FROM` is **−$180** (about 2 losses). It counts only
+  KXXRPD/KXDOGED settlements. To re-arm after reviewing, set `CRYPTO_LIVE_FROM` to the current date/time.
+- Telegram: a message for each order, an alert for any error or stop, and a live section in the 9pm summary.
+
+Setup: secrets `KALSHI_API_KEY_ID` + `KALSHI_PRIVATE_KEY` (same as kalshi-weather); variables
+`CRYPTO_LIVE_FROM` (e.g. `2026-12-06T16:00Z`) and `LIVE_MODE`. Test the keys first: Actions → Run workflow → mode `check`.
