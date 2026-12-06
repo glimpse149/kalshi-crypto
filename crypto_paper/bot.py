@@ -44,16 +44,17 @@ CONTRACTS = 10
 TAKER_RATE = 0.07
 # entry window, in minutes before the hourly close (backtest: 25-35 all worked, 30 best)
 WINDOW_EARLY, WINDOW_TARGET, WINDOW_LATE = 38, 30, 24   # i.e. enter between :22 and :36
-# Second entry slot (Dec 6, 2026), for rules with "mins": 15: enter between :42 and :48 (cron-job.org at :43)
-WINDOW15_EARLY, WINDOW15_TARGET, WINDOW15_LATE = 18, 15, 12
+# Entry slots, in minutes before close (Dec 6, 2026). cron-job.org starts runs 2 min early
+# (:28, :33, :38, :43); the bot waits for the exact minute. Each slot accepts +/-2 minutes.
+SLOTS = (30, 25, 20, 15)
+SLOT_SPAN = 2.0
 
 
 def slot_for(mins_to_close: float) -> int | None:
-    """Which entry slot a run is in: 30 (minutes before close), 15, or None (settle only)."""
-    if WINDOW_LATE <= mins_to_close <= WINDOW_EARLY:
-        return 30
-    if WINDOW15_LATE <= mins_to_close <= WINDOW15_EARLY:
-        return 15
+    """Which entry slot a run is in (30, 25, 20, 15 minutes before close), or None (settle only)."""
+    for s in SLOTS:
+        if abs(mins_to_close - s) <= SLOT_SPAN:
+            return s
     return None
 REPORT_HOUR_ET = 21
 
@@ -77,7 +78,15 @@ RULES = {
               "series": ["KXXRPD", "KXDOGED"], "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100,
               "pick": "riskiest", "mins": 15},
     # Dec 6, 2026 dip backtest: buying 100 more when the favorite's ask is 70-90c at T-15 was +$463 / 37 days.
-    "B_AGAIN": {"label": "B·again · buy 100 more of the live XRP/DOGE pick if it dipped to 70–90¢ at T-15",
+    # Dip backtest by check time (all coins, 37 days): :35 -$250 (both halves negative),
+    # :40 +$56 (halves -$338 / +$394), :45 +$463 (both positive). Paper-tested side by side.
+    "B_AGAIN25": {"label": "B·again:35 · buy 100 more of the live pick if it dipped to 70–90¢ at T-25",
+                  "series": ["KXXRPD", "KXDOGED"], "lo": 0.70, "hi": 0.90, "enabled": True, "contracts": 100,
+                  "mins": 25, "again": True},
+    "B_AGAIN20": {"label": "B·again:40 · buy 100 more of the live pick if it dipped to 70–90¢ at T-20",
+                  "series": ["KXXRPD", "KXDOGED"], "lo": 0.70, "hi": 0.90, "enabled": True, "contracts": 100,
+                  "mins": 20, "again": True},
+    "B_AGAIN": {"label": "B·again:45 · buy 100 more of the live pick if it dipped to 70–90¢ at T-15",
                 "series": ["KXXRPD", "KXDOGED"], "lo": 0.70, "hi": 0.90, "enabled": True, "contracts": 100,
                 "mins": 15, "again": True},
     "B_MAKER": {"label": "B·maker · XRP/DOGE wait at the bid 96–98.5¢ instead of paying the ask",
@@ -445,7 +454,9 @@ def main(argv: list[str]) -> None:
 
     now = int(time.time())
     mins_to_close = 60 - datetime.now(timezone.utc).minute - datetime.now(timezone.utc).second / 60
-    for target, early_from in ((WINDOW_TARGET, WINDOW_EARLY + 15), (WINDOW15_TARGET, WINDOW15_EARLY + 3)):
+    # wait for the exact slot minute if early: up to 3 min early for any slot, or from :15 for the :30 slot
+    # (GitHub's backup start at :18)
+    for target, early_from in [(s, s + 3) for s in SLOTS] + [(30, 45)]:
         if cmd == "run" and not force and target + 0.5 < mins_to_close <= early_from:
             wait = (mins_to_close - target) * 60
             print(f"early by {wait:.0f}s, waiting for :{60 - target}")

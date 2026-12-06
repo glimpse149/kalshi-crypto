@@ -1,13 +1,12 @@
 name: crypto paper (Rule A HYPE ranges + Rule B XRP/DOGE)
 
-# Main triggers: cron-job.org, every hour at :28 (30-min slot) and :43 (15-min slot, B·T15) (POST to this workflow's dispatches endpoint).
+# Main triggers: cron-job.org, every hour at :28 (real money + paper), :33, :38 and :43 (paper dip checks, B·T15) (POST to this workflow's dispatches endpoint).
 # Backup: GitHub's own schedule at :18. GitHub often starts late; the bot waits until :30
 # if it is early, and only settles (no new trades) if it lands outside :22-:36.
 # Two runs in the same hour can't double-buy: each market is entered at most once.
 on:
   schedule:
-    - cron: "18 * * * *"      # backup for the :30 slot
-    - cron: "40 * * * *"      # backup for the :45 slot (B·T15)
+    - cron: "18 * * * *"      # backup for the :30 slot (real money)
   workflow_dispatch:
     inputs:
       mode:
