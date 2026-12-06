@@ -85,7 +85,7 @@ def test_fee_matches_kalshi():
 def test_paper_runs_variations_not_live_rule():
     assert bot.RULES["A"]["enabled"] is False and bot.RULES["B"]["enabled"] is False   # B is live money now
     on = [r for r, c in bot.RULES.items() if c.get("enabled", True)]
-    assert on == ["B_COINS", "B_WIDE", "B_EXTRA", "B_MAKER"]
+    assert on == ["B_COINS", "B_WIDE", "B_EXTRA", "B_T15", "B_MAKER"]
     assert all(bot.RULES[r]["contracts"] == 100 for r in on)
     txt = bot.report_text([], datetime(2026, 12, 6).date())
     assert "B·coins" in txt and "B·maker" in txt and "Rule A" not in txt and "Rule B ·" not in txt
@@ -140,3 +140,12 @@ def test_live_messages_go_to_weather_bot(monkeypatch):
     assert sent == [("https://api.telegram.org/botUPD/sendMessage", "1"),
                     ("https://api.telegram.org/botUPD/sendMessage", "1"),
                     ("https://api.telegram.org/botWX/sendMessage", "2")]
+
+
+def test_slots_and_t15_rule():
+    assert bot.slot_for(30) == 30 and bot.slot_for(24) == 30 and bot.slot_for(38) == 30
+    assert bot.slot_for(15) == 15 and bot.slot_for(12) == 15 and bot.slot_for(18) == 15
+    assert bot.slot_for(20) is None and bot.slot_for(5) is None and bot.slot_for(45) is None
+    t15 = bot.RULES["B_T15"]
+    assert t15["mins"] == 15 and t15["series"] == bot.RULES["B"]["series"] and t15["lo"] == bot.RULES["B"]["lo"]
+    assert all(c.get("mins", 30) == 30 for r, c in bot.RULES.items() if r != "B_T15")

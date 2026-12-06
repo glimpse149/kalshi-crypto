@@ -44,6 +44,17 @@ CONTRACTS = 10
 TAKER_RATE = 0.07
 # entry window, in minutes before the hourly close (backtest: 25-35 all worked, 30 best)
 WINDOW_EARLY, WINDOW_TARGET, WINDOW_LATE = 38, 30, 24   # i.e. enter between :22 and :36
+# Second entry slot (Dec 6, 2026), for rules with "mins": 15: enter between :42 and :48 (cron-job.org at :43)
+WINDOW15_EARLY, WINDOW15_TARGET, WINDOW15_LATE = 18, 15, 12
+
+
+def slot_for(mins_to_close: float) -> int | None:
+    """Which entry slot a run is in: 30 (minutes before close), 15, or None (settle only)."""
+    if WINDOW_LATE <= mins_to_close <= WINDOW_EARLY:
+        return 30
+    if WINDOW15_LATE <= mins_to_close <= WINDOW15_EARLY:
+        return 15
+    return None
 REPORT_HOUR_ET = 21
 
 RULES = {
@@ -62,6 +73,9 @@ RULES = {
     "B_EXTRA": {"label": "B·extra · XRP/DOGE other 97–99.5¢ strikes (not the live one)",
                 "series": ["KXXRPD", "KXDOGED"], "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100,
                 "pick": "all_but_riskiest"},
+    "B_T15": {"label": "B·T15 · live rule but 15 min before close (XRP/DOGE 97–99.5¢)",
+              "series": ["KXXRPD", "KXDOGED"], "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100,
+              "pick": "riskiest", "mins": 15},
     "B_MAKER": {"label": "B·maker · XRP/DOGE wait at the bid 96–98.5¢ instead of paying the ask",
                 "series": ["KXXRPD", "KXDOGED"], "lo": 0.96, "hi": 0.985, "enabled": True, "contracts": 100,
                 "pick": "riskiest", "maker": True},
@@ -408,12 +422,14 @@ def main(argv: list[str]) -> None:
 
     now = int(time.time())
     mins_to_close = 60 - datetime.now(timezone.utc).minute - datetime.now(timezone.utc).second / 60
-    if cmd == "run" and not force and mins_to_close > WINDOW_TARGET + 0.5 and mins_to_close <= WINDOW_EARLY + 15:
-        wait = (mins_to_close - WINDOW_TARGET) * 60
-        print(f"early by {wait:.0f}s, waiting for :{60 - WINDOW_TARGET}")
-        time.sleep(max(0, wait))
-        now = int(time.time())
-        mins_to_close = WINDOW_TARGET
+    for target, early_from in ((WINDOW_TARGET, WINDOW_EARLY + 15), (WINDOW15_TARGET, WINDOW15_EARLY + 3)):
+        if cmd == "run" and not force and target + 0.5 < mins_to_close <= early_from:
+            wait = (mins_to_close - target) * 60
+            print(f"early by {wait:.0f}s, waiting for :{60 - target}")
+            time.sleep(max(0, wait))
+            now = int(time.time())
+            mins_to_close = target
+            break
 
     if cmd == "dry":
         for rule in [r for r, c in RULES.items() if c.get("enabled", True)]:
@@ -425,10 +441,11 @@ def main(argv: list[str]) -> None:
 
     n_set = settle(rows, now)
     added = []
-    if force or WINDOW_LATE <= mins_to_close <= WINDOW_EARLY:
+    slot = 30 if force else slot_for(mins_to_close)
+    if slot:
         have = {(r["rule"], r["ticker"]) for r in rows}
         picks_b = None
-        for rule in [r for r, c in RULES.items() if c.get("enabled", True)]:
+        for rule in [r for r, c in RULES.items() if c.get("enabled", True) and c.get("mins", 30) == slot]:
             try:
                 picks = candidates(rule, now)
                 if rule == "B":
@@ -436,7 +453,7 @@ def main(argv: list[str]) -> None:
                 added += enter(picks, now, have)
             except Exception as e:      # one rule failing shouldn't stop the other
                 print(f"rule {rule} failed: {e}")
-        if lmode in ("demo", "live") and auth:
+        if slot == 30 and lmode in ("demo", "live") and auth:     # real money: the 30-minute slot only
             try:
                 if picks_b is None:
                     picks_b = candidates("B", now)
