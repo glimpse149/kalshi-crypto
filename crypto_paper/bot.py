@@ -76,6 +76,10 @@ RULES = {
     "B_T15": {"label": "B·T15 · live rule but 15 min before close (XRP/DOGE 97–99.5¢)",
               "series": ["KXXRPD", "KXDOGED"], "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100,
               "pick": "riskiest", "mins": 15},
+    # Dec 6, 2026 dip backtest: buying 100 more when the favorite's ask is 70-90c at T-15 was +$463 / 37 days.
+    "B_AGAIN": {"label": "B·again · buy 100 more of the live XRP/DOGE pick if it dipped to 70–90¢ at T-15",
+                "series": ["KXXRPD", "KXDOGED"], "lo": 0.70, "hi": 0.90, "enabled": True, "contracts": 100,
+                "mins": 15, "again": True},
     "B_MAKER": {"label": "B·maker · XRP/DOGE wait at the bid 96–98.5¢ instead of paying the ask",
                 "series": ["KXXRPD", "KXDOGED"], "lo": 0.96, "hi": 0.985, "enabled": True, "contracts": 100,
                 "pick": "riskiest", "maker": True},
@@ -170,8 +174,27 @@ def fee(price: float, contracts: int) -> float:
 
 
 # ------------------------------------------------------------------ rules
+def again_candidates(rule: str, now: int) -> list[dict]:
+    """The live Rule B picks saved by the :30 run (state 'b_picks') whose favorite ask has dipped into the band."""
+    cfg, picks = RULES[rule], []
+    for b in load_state().get("b_picks", []):
+        if not (0 < b["close"] - now <= 3600):
+            continue
+        m = get(f"/markets/{b['ticker']}").get("market", {})
+        yb, ya = px(m, "yes_bid") or 0.0, px(m, "yes_ask")
+        if ya is None:
+            continue
+        ask = ya if b["side"] == "yes" else round(1 - yb, 4)
+        if cfg["lo"] <= ask <= cfg["hi"]:
+            picks.append({**{k: b[k] for k in ("coin", "event", "ticker", "bracket", "side", "close")},
+                          "rule": rule, "quoted": ask, "mins": round((b["close"] - now) / 60, 1)})
+    return picks
+
+
 def candidates(rule: str, now: int) -> list[dict]:
     cfg = RULES[rule]
+    if cfg.get("again"):
+        return again_candidates(rule, now)
     picks = []
     for series in cfg["series"]:
         for ev in next_hour_events(series, now):
@@ -453,6 +476,14 @@ def main(argv: list[str]) -> None:
                 added += enter(picks, now, have)
             except Exception as e:      # one rule failing shouldn't stop the other
                 print(f"rule {rule} failed: {e}")
+        if slot == 30:      # remember the live rule's picks so B·again can check them at :45
+            try:
+                if picks_b is None:
+                    picks_b = candidates("B", now)
+                state["b_picks"] = [{k: p[k] for k in ("coin", "event", "ticker", "bracket", "side", "close")}
+                                    for p in picks_b]
+            except Exception as e:
+                print(f"saving B picks failed: {e}")
         if slot == 30 and lmode in ("demo", "live") and auth:     # real money: the 30-minute slot only
             try:
                 if picks_b is None:

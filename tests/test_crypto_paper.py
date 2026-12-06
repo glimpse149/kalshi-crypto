@@ -85,7 +85,7 @@ def test_fee_matches_kalshi():
 def test_paper_runs_variations_not_live_rule():
     assert bot.RULES["A"]["enabled"] is False and bot.RULES["B"]["enabled"] is False   # B is live money now
     on = [r for r, c in bot.RULES.items() if c.get("enabled", True)]
-    assert on == ["B_COINS", "B_WIDE", "B_EXTRA", "B_T15", "B_MAKER"]
+    assert on == ["B_COINS", "B_WIDE", "B_EXTRA", "B_T15", "B_AGAIN", "B_MAKER"]
     assert all(bot.RULES[r]["contracts"] == 100 for r in on)
     txt = bot.report_text([], datetime(2026, 12, 6).date())
     assert "B·coins" in txt and "B·maker" in txt and "Rule A" not in txt and "Rule B ·" not in txt
@@ -148,4 +148,24 @@ def test_slots_and_t15_rule():
     assert bot.slot_for(20) is None and bot.slot_for(5) is None and bot.slot_for(45) is None
     t15 = bot.RULES["B_T15"]
     assert t15["mins"] == 15 and t15["series"] == bot.RULES["B"]["series"] and t15["lo"] == bot.RULES["B"]["lo"]
-    assert all(c.get("mins", 30) == 30 for r, c in bot.RULES.items() if r != "B_T15")
+    assert all(c.get("mins", 30) == 30 for r, c in bot.RULES.items() if r not in ("B_T15", "B_AGAIN"))
+
+
+def test_again_buys_more_only_when_live_pick_dipped(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(bot, "STATE", str(tmp_path / "s.json"))
+    now = 1_800_000_000
+    close = now + 15 * 60
+    json.dump({"b_picks": [
+        {"coin": "XRP", "event": "E1", "ticker": "X-DIP", "bracket": "", "side": "yes", "close": close},
+        {"coin": "DOGE", "event": "E2", "ticker": "D-OK", "bracket": "", "side": "no", "close": close},
+        {"coin": "XRP", "event": "E0", "ticker": "X-OLD", "bracket": "", "side": "yes", "close": now - 60}]},
+        open(bot.STATE, "w"))
+    mk = {"X-DIP": {"yes_bid_dollars": "0.84", "yes_ask_dollars": "0.87"},        # YES ask 87c: in 70-90 band
+          "D-OK": {"yes_bid_dollars": "0.01", "yes_ask_dollars": "0.02"}}         # NO ask 99c: no dip
+    monkeypatch.setattr(bot, "get", lambda path, params=None: {"market": mk[path.split("/")[2]]})
+    monkeypatch.setattr(bot, "ask_levels", lambda t, side: [(0.87, 60), (0.89, 100), (0.91, 500)])
+    picks = bot.candidates("B_AGAIN", now)
+    assert [(p["ticker"], p["quoted"]) for p in picks] == [("X-DIP", 0.87)]
+    row = bot.enter(picks, now, set())[0]
+    assert row["contracts"] == 100 and abs(row["price"] - (60 * 0.87 + 40 * 0.89) / 100) < 1e-9   # never above 90c

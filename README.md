@@ -50,4 +50,5 @@ Rule B itself trades real money, so its paper copy is off. Paper now tests 4 cha
 | `B_COINS` | same rule on BTC, ETH, SOL, BNB, NEAR, TON, ZEC | more trades per hour? |
 | `B_WIDE` | XRP/DOGE favorite at 95–97¢ | bigger profit per win worth the risk? |
 | `B_EXTRA` | XRP/DOGE: the other 97–99.5¢ strikes (not the live one) | more volume per hour? |
+| `B_AGAIN` | at :45, buy 100 more of the live XRP/DOGE pick if its price dipped to 70–90¢ (dip backtest: +$463 / 37 days) | does buying the dip pay? |
 | `B_MAKER` | XRP/DOGE: resting buy at the bid (96–98.5¢) instead of paying the ask; filled only if trades print through it before close, maker fee 0.0175 | ~1¢ more per contract, and how often it fills? |
