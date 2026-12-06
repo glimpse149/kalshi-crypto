@@ -86,3 +86,20 @@ def test_rule_a_off_and_b_sizes_up():
     assert bot.RULES["B"]["enabled"] is True and bot.RULES["B"]["contracts"] == 100
     txt = bot.report_text([], datetime(2026, 12, 6).date())
     assert "Rule B" in txt and "Rule A" not in txt
+
+
+def test_live_messages_go_to_weather_bot(monkeypatch):
+    sent = []
+
+    class R:
+        def raise_for_status(self): pass
+    monkeypatch.setattr(bot.requests, "post", lambda url, json, timeout: sent.append((url, json["chat_id"])) or R())
+    monkeypatch.setenv("UPDATES_TELEGRAM_BOT_TOKEN", "UPD"); monkeypatch.setenv("UPDATES_TELEGRAM_CHAT_ID", "1")
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False); monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    bot.send("x", live=True)                       # weather bot not set -> falls back to updates
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "WX"); monkeypatch.setenv("TELEGRAM_CHAT_ID", "2")
+    bot.send("paper")
+    bot.send("live", live=True)
+    assert sent == [("https://api.telegram.org/botUPD/sendMessage", "1"),
+                    ("https://api.telegram.org/botUPD/sendMessage", "1"),
+                    ("https://api.telegram.org/botWX/sendMessage", "2")]

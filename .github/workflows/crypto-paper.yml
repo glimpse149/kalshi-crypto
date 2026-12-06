@@ -37,6 +37,9 @@ jobs:
         env:
           UPDATES_TELEGRAM_BOT_TOKEN: ${{ secrets.UPDATES_TELEGRAM_BOT_TOKEN }}
           UPDATES_TELEGRAM_CHAT_ID: ${{ secrets.UPDATES_TELEGRAM_CHAT_ID }}
+          # Real-money messages go to the weather bot's Telegram (falls back to 'updates' if unset)
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           # Real money for Rule B (crypto_paper/live.py). LIVE_MODE: off | demo | live (default off)
           LIVE_MODE: ${{ vars.LIVE_MODE || 'off' }}
           CRYPTO_LIVE_FROM: ${{ vars.CRYPTO_LIVE_FROM }}
