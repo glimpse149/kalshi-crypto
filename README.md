@@ -41,3 +41,13 @@ Off unless the repository **variable** `LIVE_MODE` is `demo` or `live`. The pape
 
 Setup: secrets `KALSHI_API_KEY_ID` + `KALSHI_PRIVATE_KEY` (same as kalshi-weather); variables
 `CRYPTO_LIVE_FROM` (e.g. `2026-12-06T16:00Z`) and `LIVE_MODE`. Test the keys first: Actions → Run workflow → mode `check`.
+
+## Paper variations of Rule B (since Dec 6, 2026)
+Rule B itself trades real money, so its paper copy is off. Paper now tests 4 changes to it, 100 contracts each:
+
+| Rule id | What changes vs. live Rule B | Question it answers |
+|---|---|---|
+| `B_COINS` | same rule on BTC, ETH, SOL, BNB, NEAR, TON, ZEC | more trades per hour? |
+| `B_WIDE` | XRP/DOGE favorite at 95–97¢ | bigger profit per win worth the risk? |
+| `B_EXTRA` | XRP/DOGE: the other 97–99.5¢ strikes (not the live one) | more volume per hour? |
+| `B_MAKER` | XRP/DOGE: resting buy at the bid (96–98.5¢) instead of paying the ask; filled only if trades print through it before close, maker fee 0.0175 | ~1¢ more per contract, and how often it fills? |

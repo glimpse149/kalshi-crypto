@@ -46,6 +46,7 @@ def test_full_cycle(tmp_path, monkeypatch):
     monkeypatch.setitem(bot.RULES["A"], "enabled", True)
     monkeypatch.setitem(bot.RULES["A"], "contracts", 10)
     monkeypatch.setitem(bot.RULES["B"], "contracts", 10)
+    monkeypatch.setitem(bot.RULES["B"], "enabled", True)
     monkeypatch.setattr(bot, "TRADES", str(tmp_path / "t.csv"))
     monkeypatch.setattr(bot, "STATE", str(tmp_path / "s.json"))
     now = 1_800_000_000
@@ -81,11 +82,47 @@ def test_fee_matches_kalshi():
     assert bot.fee(0.12, 10) == 0.08
 
 
-def test_rule_a_off_and_b_sizes_up():
-    assert bot.RULES["A"]["enabled"] is False
-    assert bot.RULES["B"]["enabled"] is True and bot.RULES["B"]["contracts"] == 100
+def test_paper_runs_variations_not_live_rule():
+    assert bot.RULES["A"]["enabled"] is False and bot.RULES["B"]["enabled"] is False   # B is live money now
+    on = [r for r, c in bot.RULES.items() if c.get("enabled", True)]
+    assert on == ["B_COINS", "B_WIDE", "B_EXTRA", "B_MAKER"]
+    assert all(bot.RULES[r]["contracts"] == 100 for r in on)
     txt = bot.report_text([], datetime(2026, 12, 6).date())
-    assert "Rule B" in txt and "Rule A" not in txt
+    assert "B·coins" in txt and "B·maker" in txt and "Rule A" not in txt and "Rule B ·" not in txt
+
+
+def test_extra_takes_the_strikes_live_skips(monkeypatch):
+    now = 1_800_000_000
+    get, levels = fake_api(now, {})
+    monkeypatch.setattr(bot, "get", get)
+    picks = bot.candidates("B_EXTRA", now)
+    assert [p["ticker"] for p in picks] == ["X-T1"]                  # X-T2 (98c, riskiest) is the live one
+    assert [p["ticker"] for p in bot.candidates("B", now)] == ["X-T2"]
+
+
+def test_maker_rests_then_fills_only_on_trade_through(tmp_path, monkeypatch):
+    now = 1_800_000_000
+    get, _ = fake_api(now, {"X-T1": "no", "X-T2": "no"})
+    trades = {"X-T1": [{"yes_price_dollars": "0.0300", "count_fp": "60"},     # YES at 3c: through our NO@98c
+                       {"yes_price_dollars": "0.0300", "count_fp": "80"}]}
+
+    def get2(path, params=None):
+        if path == "/markets/trades":
+            return {"trades": trades.get(params["ticker"], []), "cursor": ""}
+        return get(path, params)
+    monkeypatch.setattr(bot, "get", get2)
+    monkeypatch.setitem(bot.RULES["B_MAKER"], "pick", None)          # take both, to test both cases
+    picks = bot.candidates("B_MAKER", now)
+    by = {p["ticker"]: p for p in picks}
+    assert by["X-T1"]["quoted"] == 0.98 and by["X-T2"]["quoted"] == 0.97   # NO bid = 1 - YES ask
+    rows = bot.enter(picks, now, set())
+    assert all(r["status"] == "resting" for r in rows)
+    trades["X-T2"] = [{"yes_price_dollars": "0.0300", "count_fp": "500"}]      # 3c = exactly our 97c NO: not through
+    bot.settle(rows, now + 3700)
+    by = {r["ticker"]: r for r in rows}
+    assert by["X-T1"]["contracts"] == 100 and by["X-T1"]["result"] == "won"
+    assert by["X-T1"]["pnl"] == round(100 * 0.02 - 0.04, 4)               # 100 x 2c minus maker fee
+    assert by["X-T2"]["status"] == "nofill"
 
 
 def test_live_messages_go_to_weather_bot(monkeypatch):

@@ -50,10 +50,25 @@ RULES = {
     # Rule A turned off Dec 6, 2026: lost -$232 in 5 days live; its backtest edge came from a look-ahead bias.
     "A": {"label": "Rule A · HYPE ranges, buy YES 5–20¢", "series": ["KXHYPE"], "lo": 0.05, "hi": 0.20,
           "enabled": False, "contracts": 10},
+    # Rule B runs with real money (live.py) since Dec 6; its paper copy is off. live.py still uses candidates("B").
     "B": {"label": "Rule B · XRP/DOGE above/below, favorite 97–99.5¢", "series": ["KXXRPD", "KXDOGED"],
-          "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100},
+          "lo": 0.97, "hi": 0.995, "enabled": False, "contracts": 100, "pick": "riskiest"},
+    # Dec 6, 2026: paper variations of the live Rule B, all 100 contracts, ~30 min before close.
+    "B_COINS": {"label": "B·coins · same rule on BTC/ETH/SOL/BNB/NEAR/TON/ZEC",
+                "series": ["KXBTCD", "KXETHD", "KXSOLD", "KXBNBD", "KXNEARD", "KXTOND", "KXZECD"],
+                "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100, "pick": "riskiest"},
+    "B_WIDE": {"label": "B·wide · XRP/DOGE favorite at 95–97¢", "series": ["KXXRPD", "KXDOGED"],
+               "lo": 0.95, "hi": 0.97, "enabled": True, "contracts": 100, "pick": "riskiest"},
+    "B_EXTRA": {"label": "B·extra · XRP/DOGE other 97–99.5¢ strikes (not the live one)",
+                "series": ["KXXRPD", "KXDOGED"], "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100,
+                "pick": "all_but_riskiest"},
+    "B_MAKER": {"label": "B·maker · XRP/DOGE wait at the bid 96–98.5¢ instead of paying the ask",
+                "series": ["KXXRPD", "KXDOGED"], "lo": 0.96, "hi": 0.985, "enabled": True, "contracts": 100,
+                "pick": "riskiest", "maker": True},
 }
-COIN = {"KXHYPE": "HYPE", "KXXRPD": "XRP", "KXDOGED": "DOGE"}
+MAKER_RATE = 0.0175      # Kalshi maker fee multiplier (conservative; some markets charge none)
+COIN = {"KXHYPE": "HYPE", "KXXRPD": "XRP", "KXDOGED": "DOGE", "KXBTCD": "BTC", "KXETHD": "ETH",
+        "KXSOLD": "SOL", "KXBNBD": "BNB", "KXNEARD": "NEAR", "KXTOND": "TON", "KXZECD": "ZEC"}
 FIELDS = ["rule", "coin", "event", "ticker", "bracket", "side", "contracts", "price", "fee", "cost",
           "entry_time", "close_time", "mins_before", "status", "result", "pnl"]
 
@@ -158,6 +173,11 @@ def candidates(rule: str, now: int) -> list[dict]:
                     # underdog bracket, YES ask in band
                     if cfg["lo"] <= ya <= cfg["hi"] and (yb + ya) / 2 < 0.5:
                         pool.append((m, "yes", ya))
+                elif cfg.get("maker"):
+                    # favorite's BID: where a resting buy order would sit
+                    side, bid = ("yes", yb) if (yb + ya) / 2 >= 0.5 else ("no", round(1 - ya, 4))
+                    if cfg["lo"] <= bid < cfg["hi"]:
+                        pool.append((m, side, bid))
                 else:
                     if (yb + ya) / 2 >= 0.5:
                         side, ask = "yes", ya
@@ -165,8 +185,10 @@ def candidates(rule: str, now: int) -> list[dict]:
                         side, ask = "no", px(m, "no_ask") or round(1 - yb, 4)
                     if cfg["lo"] <= ask < cfg["hi"]:
                         pool.append((m, side, ask))
-            if rule == "B" and pool:
-                pool = [min(pool, key=lambda t: t[2])]        # one per coin per hour: the riskiest qualifier
+            pick = cfg.get("pick")
+            if pick and pool:
+                riskiest = min(pool, key=lambda t: t[2])      # lowest-priced qualifier = closest to the money
+                pool = [riskiest] if pick == "riskiest" else [t for t in pool if t is not riskiest]
             for m, side, ask in pool:
                 picks.append({"rule": rule, "coin": COIN.get(series, series), "event": ev["event_ticker"],
                               "ticker": m["ticker"], "bracket": m.get("subtitle") or m.get("yes_sub_title") or "",
@@ -180,6 +202,14 @@ def enter(picks: list[dict], now: int, have: set) -> list[dict]:
         if (p["rule"], p["ticker"]) in have:
             continue
         cfg = RULES[p["rule"]]
+        if cfg.get("maker"):
+            rows.append({"rule": p["rule"], "coin": p["coin"], "event": p["event"], "ticker": p["ticker"],
+                         "bracket": p["bracket"], "side": p["side"], "contracts": cfg["contracts"],
+                         "price": p["quoted"], "fee": 0, "cost": 0,
+                         "entry_time": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"),
+                         "close_time": datetime.fromtimestamp(p["close"], timezone.utc).isoformat(timespec="seconds"),
+                         "mins_before": p["mins"], "status": "resting", "result": "", "pnl": ""})
+            continue
         got = fill(p["ticker"], p["side"], cfg.get("contracts", CONTRACTS), cfg["hi"] if p["rule"] == "A" else cfg["hi"] - 0.0001)
         row = {"rule": p["rule"], "coin": p["coin"], "event": p["event"], "ticker": p["ticker"],
                "bracket": p["bracket"], "side": p["side"], "contracts": got[1] if got else 0,
@@ -219,7 +249,42 @@ def load_state() -> dict:
         return {}
 
 
+def through_count(ticker: str, side: str, price: float, start: int, end: int) -> float:
+    """Contracts that traded THROUGH a resting buy of `side` at `price` between start and end
+    (strictly better for the other trader), i.e. an honest paper fill for a maker order."""
+    yes_limit = price if side == "yes" else 1 - price
+    total, cursor = 0.0, None
+    while True:
+        q = {"ticker": ticker, "min_ts": start, "max_ts": end, "limit": 1000, **({"cursor": cursor} if cursor else {})}
+        d = get("/markets/trades", q)
+        for t in d.get("trades", []):
+            yp = px(t, "yes_price")
+            n = float(t.get("count_fp") or t.get("count") or 0)
+            if yp is None:
+                continue
+            if (side == "yes" and yp < yes_limit - 1e-9) or (side == "no" and yp > yes_limit + 1e-9):
+                total += n
+        cursor = d.get("cursor")
+        if not cursor or not d.get("trades"):
+            return total
+
+
+def fill_resting(rows: list[dict], now: int) -> None:
+    for r in rows:
+        if r["status"] != "resting" or ts(r["close_time"]) > now - 60:
+            continue
+        got = int(min(float(r["contracts"]), through_count(r["ticker"], r["side"], float(r["price"]),
+                                                         ts(r["entry_time"]), ts(r["close_time"]))))
+        if got <= 0:
+            r.update(status="nofill", contracts=0)
+            continue
+        p = float(r["price"])
+        f = math.ceil(MAKER_RATE * got * p * (1 - p) * 100 - 1e-9) / 100
+        r.update(status="open", contracts=got, fee=f, cost=round(p * got + f, 4))
+
+
 def settle(rows: list[dict], now: int) -> int:
+    fill_resting(rows, now)
     n = 0
     for r in rows:
         if r["status"] != "open" or ts(r["close_time"]) > now - 60:
