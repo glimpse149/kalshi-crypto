@@ -169,3 +169,7 @@ def test_again_buys_more_only_when_live_pick_dipped(tmp_path, monkeypatch):
     assert [(p["ticker"], p["quoted"]) for p in picks] == [("X-DIP", 0.87)]
     row = bot.enter(picks, now, set())[0]
     assert row["contracts"] == 100 and abs(row["price"] - (60 * 0.87 + 40 * 0.89) / 100) < 1e-9   # never above 90c
+
+
+def test_extra_covers_all_live_coins():
+    assert bot.RULES["B_EXTRA"]["series"] == bot.RULES["B"]["series"]

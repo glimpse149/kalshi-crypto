@@ -73,8 +73,9 @@ RULES = {
                 "lo": 0.97, "hi": 0.995, "enabled": False, "contracts": 100, "pick": "riskiest"},   # Dec 7: off at Ascencio's request
     "B_WIDE": {"label": "B·wide · XRP/DOGE favorite at 95–97¢", "series": ["KXXRPD", "KXDOGED"],
                "lo": 0.95, "hi": 0.97, "enabled": True, "contracts": 100, "pick": "riskiest"},
-    "B_EXTRA": {"label": "B·extra · XRP/DOGE other 97–99.5¢ strikes (not the live one)",
-                "series": ["KXXRPD", "KXDOGED"], "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100,
+    "B_EXTRA": {"label": "B·extra · other 97–99.5¢ strikes (not the live one), all 6 live coins",
+                # BTC/ETH/SOL/BNB added Dec 7
+                "series": ["KXXRPD", "KXDOGED", "KXBTCD", "KXETHD", "KXSOLD", "KXBNBD"], "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100,
                 "pick": "all_but_riskiest"},
     "B_T15": {"label": "B·T15 · live rule but 15 min before close (XRP/DOGE 97–99.5¢)",
               "series": ["KXXRPD", "KXDOGED"], "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100,
