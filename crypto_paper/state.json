@@ -1,14 +1,30 @@
 {
- "last_run": "2026-12-07T18:00:30-05:00",
+ "last_run": "2026-12-07T18:30:02-05:00",
  "last_report": "2026-12-06",
  "b_picks": [
   {
-   "coin": "XRP",
-   "event": "KXXRPD-26DEC0718",
-   "ticker": "KXXRPD-26DEC0718-T0.7799",
-   "bracket": "$0.77991 or above",
+   "coin": "BTC",
+   "event": "KXBTCD-26DEC0719",
+   "ticker": "KXBTCD-26DEC0719-T48599.99",
+   "bracket": "$48,600 or above",
+   "side": "no",
+   "close": 1796688000
+  },
+  {
+   "coin": "ETH",
+   "event": "KXETHD-26DEC0719",
+   "ticker": "KXETHD-26DEC0719-T1444.99",
+   "bracket": "$1,445 or above",
    "side": "yes",
-   "close": 1796684400
+   "close": 1796688000
+  },
+  {
+   "coin": "SOL",
+   "event": "KXSOLD-26DEC0719",
+   "ticker": "KXSOLD-26DEC0719-T58.9999",
+   "bracket": "$59 or above",
+   "side": "yes",
+   "close": 1796688000
   }
  ]
 }
