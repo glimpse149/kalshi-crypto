@@ -63,11 +63,13 @@ RULES = {
     "A": {"label": "Rule A · HYPE ranges, buy YES 5–20¢", "series": ["KXHYPE"], "lo": 0.05, "hi": 0.20,
           "enabled": False, "contracts": 10},
     # Rule B runs with real money (live.py) since Dec 6; its paper copy is off. live.py still uses candidates("B").
-    "B": {"label": "Rule B · XRP/DOGE above/below, favorite 97–99.5¢", "series": ["KXXRPD", "KXDOGED"],
+    "B": {"label": "Rule B · XRP/DOGE/BTC/ETH/SOL/BNB above/below, favorite 97–99.5¢",
+          "series": ["KXXRPD", "KXDOGED", "KXBTCD", "KXETHD", "KXSOLD", "KXBNBD"],
           "lo": 0.97, "hi": 0.995, "enabled": False, "contracts": 100, "pick": "riskiest"},
     # Dec 6, 2026: paper variations of the live Rule B, all 100 contracts, ~30 min before close.
-    "B_COINS": {"label": "B·coins · same rule on BTC/ETH/SOL/BNB/NEAR/TON/ZEC",
-                "series": ["KXBTCD", "KXETHD", "KXSOLD", "KXBNBD", "KXNEARD", "KXTOND", "KXZECD"],
+    # Dec 7: BTC/ETH/SOL/BNB moved to real money (76/76 paper wins, +$152 in ~30h); paper keeps the rest.
+    "B_COINS": {"label": "B·coins · same rule on NEAR/TON/ZEC",
+                "series": ["KXNEARD", "KXTOND", "KXZECD"],
                 "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100, "pick": "riskiest"},
     "B_WIDE": {"label": "B·wide · XRP/DOGE favorite at 95–97¢", "series": ["KXXRPD", "KXDOGED"],
                "lo": 0.95, "hi": 0.97, "enabled": True, "contracts": 100, "pick": "riskiest"},
@@ -80,13 +82,13 @@ RULES = {
     # Dec 6, 2026 dip backtest: buying 100 more when the favorite's ask is 70-90c at T-15 was +$463 / 37 days.
     # Dip backtest by check time (all coins, 37 days): :35 -$250 (both halves negative),
     # :40 +$56 (halves -$338 / +$394), :45 +$463 (both positive). Paper-tested side by side.
-    "B_AGAIN25": {"label": "B·again:35 · buy 100 more of the live pick if it dipped to 70–90¢ at T-25",
+    "B_AGAIN25": {"label": "B·again:35 · buy 100 more of the live pick (any of the 6 coins) if it dipped to 70–90¢ at T-25",
                   "series": ["KXXRPD", "KXDOGED"], "lo": 0.70, "hi": 0.90, "enabled": True, "contracts": 100,
                   "mins": 25, "again": True},
-    "B_AGAIN20": {"label": "B·again:40 · buy 100 more of the live pick if it dipped to 70–90¢ at T-20",
+    "B_AGAIN20": {"label": "B·again:40 · buy 100 more of the live pick (any of the 6 coins) if it dipped to 70–90¢ at T-20",
                   "series": ["KXXRPD", "KXDOGED"], "lo": 0.70, "hi": 0.90, "enabled": True, "contracts": 100,
                   "mins": 20, "again": True},
-    "B_AGAIN": {"label": "B·again:45 · buy 100 more of the live pick if it dipped to 70–90¢ at T-15",
+    "B_AGAIN": {"label": "B·again:45 · buy 100 more of the live pick (any of the 6 coins) if it dipped to 70–90¢ at T-15",
                 "series": ["KXXRPD", "KXDOGED"], "lo": 0.70, "hi": 0.90, "enabled": True, "contracts": 100,
                 "mins": 15, "again": True},
     "B_MAKER": {"label": "B·maker · XRP/DOGE wait at the bid 96–98.5¢ instead of paying the ask",

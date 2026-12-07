@@ -1,4 +1,4 @@
-"""Real-money Rule B on Kalshi: XRP + DOGE hourly above/below, buy the favorite at 97-99c
+"""Real-money Rule B on Kalshi: XRP, DOGE, BTC, ETH, SOL, BNB hourly above/below, buy the favorite at 97-99c
 about 30 minutes before the hour closes, one per coin per hour, hold to settlement.
 
 Turned on Dec 6, 2026 after 5 days / 76 paper trades with 0 losses (+$9.94 at 10 contracts).
@@ -33,11 +33,13 @@ import requests
 
 PROD = "https://api.elections.kalshi.com/trade-api/v2"
 DEMO = "https://demo-api.kalshi.co/trade-api/v2"
-SERIES = ("KXXRPD-", "KXDOGED-")          # Rule B markets; nothing else in the account is touched or counted
+SERIES = ("KXXRPD-", "KXDOGED-", "KXBTCD-", "KXETHD-", "KXSOLD-", "KXBNBD-")
+                                           # Rule B markets (BTC/ETH/SOL/BNB added Dec 7, 2026 from paper B·coins);
+                                           # nothing else in the account is touched or counted
 LIVE_CONTRACTS = 100                       # 2026-12-06: chosen by Ascencio
 MIN_PRICE, MAX_PRICE = 0.97, 0.99          # the Rule B band (0.995 cap -> 99c in whole cents)
-MAX_OPEN_COST = 450.0                      # ~2 open trades at 100 contracts + margin
-STOP_LOSS = 180.0                          # 2026-12-06: "2 losses' worth": two 100-contract losses are ~$197, so $180 catches them
+MAX_OPEN_COST = 600.0                      # 2026-12-07: 6 coins x ~$99 in one hour (crypto share $700)
+STOP_LOSS = 250.0                          # 2026-12-07: ~3 losses (each ~$97-99) now that 6 coins trade
 ORDER_TTL = 60                             # seconds a limit order may rest
 TAKER_RATE = 0.07
 

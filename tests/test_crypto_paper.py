@@ -146,7 +146,7 @@ def test_slots_and_t15_rule():
     assert [bot.slot_for(m) for m in (30, 28.5, 31.9, 25, 20, 15, 13)] == [30, 30, 30, 25, 20, 15, 15]
     assert bot.slot_for(5) is None and bot.slot_for(45) is None and bot.slot_for(10) is None
     t15 = bot.RULES["B_T15"]
-    assert t15["mins"] == 15 and t15["series"] == bot.RULES["B"]["series"] and t15["lo"] == bot.RULES["B"]["lo"]
+    assert t15["mins"] == 15 and t15["lo"] == bot.RULES["B"]["lo"]
     assert {r: c["mins"] for r, c in bot.RULES.items() if c.get("mins", 30) != 30} == \
         {"B_T15": 15, "B_AGAIN25": 25, "B_AGAIN20": 20, "B_AGAIN": 15}
 

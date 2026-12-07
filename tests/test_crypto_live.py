@@ -67,18 +67,19 @@ def test_open_cost_cap_counts_crypto_only():
     a = FakeAuth(positions=weather)
     live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))
     assert len(a.sent) == 1                                      # weather money doesn't block crypto
-    crypto = [{"ticker": "KXDOGED-26DEC0711-T0.1", "position_fp": "-100", "market_exposure_dollars": "400.00"}]
+    crypto = [{"ticker": "KXBTCD-26DEC0711-T1", "position_fp": "-100", "market_exposure_dollars": "550.00"}]
     a = FakeAuth(positions=crypto)
     r = live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))
     assert a.sent == [] and r["skipped"][0][1] == "crypto open-cost cap"
 
 
 def test_stop_after_200_of_crypto_losses_only():
-    two_losses = [st("KXXRPD-26DEC0710-T1", 0, 98.0), st("KXDOGED-26DEC0710-T1", 0, 98.5)]
+    two_losses = [st("KXXRPD-26DEC0710-T1", 0, 98.0), st("KXDOGED-26DEC0710-T1", 0, 98.5),
+                  st("KXETHD-26DEC0710-T1", 0, 98.0)]                      # 3 losses (~$295) > $250 stop
     a = FakeAuth(settlements=two_losses)
     r = live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))
     assert a.sent == [] and r["stopped"]
-    one_loss = two_losses[:1] + [st("KXHIGHNY-26DEC07-B60.5", 0, 500.0)]   # weather loss: not counted
+    one_loss = two_losses[:2] + [st("KXHIGHNY-26DEC07-B60.5", 0, 500.0)]   # 2 losses + weather loss (not counted)
     a = FakeAuth(settlements=one_loss)
     assert live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))["stopped"] is None and a.sent
     old = [st("KXXRPD-26DEC0510-T1", 0, 98.0, when="2026-12-05T16:00:00Z")] * 3   # before CRYPTO_LIVE_FROM
@@ -132,3 +133,8 @@ def test_summary_title_and_crypto_equity(monkeypatch):
     lines = live.summary_lines("live", a, SINCE, date(2026, 12, 7))
     assert lines[0] == "🪙 Crypto" and not any("LIVE" in l for l in lines)
     assert "Crypto equity: $451.89 (start $450.00, +1.89)" in lines
+
+
+def test_six_live_coins():
+    assert live.SERIES == ("KXXRPD-", "KXDOGED-", "KXBTCD-", "KXETHD-", "KXSOLD-", "KXBNBD-")
+    assert live.MAX_OPEN_COST == 600 and live.STOP_LOSS == 250
