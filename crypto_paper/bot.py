@@ -70,7 +70,7 @@ RULES = {
     # Dec 7: BTC/ETH/SOL/BNB moved to real money (76/76 paper wins, +$152 in ~30h); paper keeps the rest.
     "B_COINS": {"label": "B·coins · same rule on NEAR/TON/ZEC",
                 "series": ["KXNEARD", "KXTOND", "KXZECD"],
-                "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100, "pick": "riskiest"},
+                "lo": 0.97, "hi": 0.995, "enabled": False,       # Dec 7: off at Ascencio's request "contracts": 100, "pick": "riskiest"},
     "B_WIDE": {"label": "B·wide · XRP/DOGE favorite at 95–97¢", "series": ["KXXRPD", "KXDOGED"],
                "lo": 0.95, "hi": 0.97, "enabled": True, "contracts": 100, "pick": "riskiest"},
     "B_EXTRA": {"label": "B·extra · XRP/DOGE other 97–99.5¢ strikes (not the live one)",

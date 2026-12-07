@@ -85,10 +85,10 @@ def test_fee_matches_kalshi():
 def test_paper_runs_variations_not_live_rule():
     assert bot.RULES["A"]["enabled"] is False and bot.RULES["B"]["enabled"] is False   # B is live money now
     on = [r for r, c in bot.RULES.items() if c.get("enabled", True)]
-    assert on == ["B_COINS", "B_WIDE", "B_EXTRA", "B_T15", "B_AGAIN25", "B_AGAIN20", "B_AGAIN", "B_MAKER"]
+    assert on == ["B_WIDE", "B_EXTRA", "B_T15", "B_AGAIN25", "B_AGAIN20", "B_AGAIN", "B_MAKER"]
     assert all(bot.RULES[r]["contracts"] == 100 for r in on)
     txt = bot.report_text([], datetime(2026, 12, 6).date())
-    assert "B·coins" in txt and "B·maker" in txt and "Rule A" not in txt and "Rule B ·" not in txt
+    assert "B·coins" not in txt and "B·maker" in txt and "Rule A" not in txt and "Rule B ·" not in txt
 
 
 def test_extra_takes_the_strikes_live_skips(monkeypatch):
