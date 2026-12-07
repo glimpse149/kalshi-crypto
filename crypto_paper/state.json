@@ -1,14 +1,22 @@
 {
- "last_run": "2026-12-07T14:45:00-05:00",
+ "last_run": "2026-12-07T15:30:01-05:00",
  "last_report": "2026-12-06",
  "b_picks": [
   {
+   "coin": "XRP",
+   "event": "KXXRPD-26DEC0716",
+   "ticker": "KXXRPD-26DEC0716-T0.7799",
+   "bracket": "$0.77991 or above",
+   "side": "yes",
+   "close": 1796677200
+  },
+  {
    "coin": "DOGE",
-   "event": "KXDOGED-26DEC0714",
-   "ticker": "KXDOGED-26DEC0714-T0.0499999",
+   "event": "KXDOGED-26DEC0716",
+   "ticker": "KXDOGED-26DEC0716-T0.0499999",
    "bracket": "$0.05 or above",
    "side": "no",
-   "close": 1796670000
+   "close": 1796677200
   }
  ]
 }
