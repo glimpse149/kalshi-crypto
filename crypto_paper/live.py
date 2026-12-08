@@ -221,15 +221,22 @@ def run(mode: str, auth, since: datetime, picks: list[dict], ask_levels, log=pri
     out = {"placed": [], "skipped": [], "stopped": None}
     if mode == "off" or not picks:
         return out
-    pnl = sum(r["pnl"] for r in crypto_results(auth.settlements(), since))
+    results = crypto_results(auth.settlements(), min(since, stop_from(since)))
+    sf = stop_from(since)
+    pnl = sum(r["pnl"] for r in results if r["at"] >= sf)
     if pnl <= -STOP_LOSS:
-        out["stopped"] = f"crypto P&L ${pnl:+.2f} since {since:%b %d %H:%M} UTC (stop at -${STOP_LOSS:.0f})"
+        out["stopped"] = f"crypto P&L ${pnl:+.2f} since {sf:%b %d %H:%M} UTC (stop at -${STOP_LOSS:.0f})"
         log("STOP: crypto loss limit reached; no new orders")
         return out
     positions, orders = auth.positions(), auth.resting_orders()
     held = {p["ticker"] for p in positions if _num(p, "position_fp", "position")} | {o.get("ticker") for o in orders}
     held_events = {t.rsplit("-", 1)[0] for t in held if t}
     cash, tied = auth.balance(), open_cost(positions)
+    # never spend more than crypto's own share: min($600, crypto equity) when CRYPTO_START_EQUITY is set
+    se = start_equity()
+    equity = None if se is None else se + sum(r["pnl"] for r in results if r["at"] >= since)
+    cap = MAX_OPEN_COST if equity is None else max(0.0, min(MAX_OPEN_COST, equity))
+    out["cap"] = cap
     for p in picks:
         t, ev = p["ticker"], p["event"]
         if t in held or ev in held_events:
@@ -238,7 +245,7 @@ def run(mode: str, auth, since: datetime, picks: list[dict], ask_levels, log=pri
         if n <= 0:
             out["skipped"].append((t, "nothing offered at 97-99c")); continue
         cost += fee(cost / n, n)
-        why = ("crypto open-cost cap" if tied + cost > MAX_OPEN_COST else
+        why = ("crypto open-cost cap" if tied + cost > cap else
                "not enough cash" if cash < cost + 1.0 else None)
         if why:
             out["skipped"].append((t, why)); log(f"skip {t}: {why}"); continue
@@ -262,6 +269,17 @@ def title(mode: str = "live") -> str:
     return "🪙 Crypto" + (" (DEMO)" if mode == "demo" else "")
 
 
+def stop_from(since: datetime) -> datetime:
+    """When the loss stop counts from: CRYPTO_STOP_FROM (set it to 'now' to re-arm after a stop),
+    else CRYPTO_LIVE_FROM. Crypto equity always counts from CRYPTO_LIVE_FROM, so re-arming doesn't
+    erase losses from the equity (Dec 7, 2026)."""
+    v = (os.environ.get("CRYPTO_STOP_FROM") or "").strip()
+    if not v:
+        return since
+    d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
 def start_equity() -> float | None:
     """Crypto's share of the account (repository variable CRYPTO_START_EQUITY)."""
     try:
@@ -282,6 +300,8 @@ def summary_lines(mode: str, auth, since: datetime, day_et) -> list[str]:
         return out + [f"Account unreadable: {str(e)[:120]}"]
     today = [r for r in rows if r["at"].astimezone(et).date() == day_et]
     pnl = sum(r["pnl"] for r in rows)
+    sf = stop_from(since)
+    stop_pnl = sum(r["pnl"] for r in rows if r["at"] >= sf)
     w = sum(r["won"] for r in today)
     out.append(f"Today: ${sum(r['pnl'] for r in today):+.2f} · {w} won / {len(today) - w} lost")
     out.append(f"Since {since.astimezone(et):%b %-d}: ${pnl:+.2f} on {len(rows)} trades · "
@@ -289,8 +309,8 @@ def summary_lines(mode: str, auth, since: datetime, day_et) -> list[str]:
     se = start_equity()
     if se is not None:
         out.append(f"Crypto equity: ${se + pnl:.2f} (start ${se:.2f}, {pnl:+.2f})")
-    if pnl <= -STOP_LOSS:
-        out.append(f"STOPPED: down ${-pnl:.2f} (limit ${STOP_LOSS:.0f}). Review, then set CRYPTO_LIVE_FROM to now to re-arm.")
+    if stop_pnl <= -STOP_LOSS:
+        out.append(f"STOPPED: down ${-stop_pnl:.2f} (limit ${STOP_LOSS:.0f}). Review, then set CRYPTO_STOP_FROM to now to re-arm.")
     else:
-        out.append(f"Room before stop: ${STOP_LOSS + pnl:.2f}")
+        out.append(f"Room before stop: ${STOP_LOSS + stop_pnl:.2f}")
     return out

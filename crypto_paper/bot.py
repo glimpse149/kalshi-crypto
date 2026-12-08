@@ -504,7 +504,7 @@ def main(argv: list[str]) -> None:
                     picks_b = candidates("B", now)
                 res = live.run(lmode, auth, since, picks_b, ask_levels, alert=lambda t: send(t, live=True))
                 if res["stopped"] and state.get("stop_alert") != datetime.now(ET).date().isoformat():
-                    send(f"{live.title(lmode)} STOPPED: {res['stopped']}. Review, then set CRYPTO_LIVE_FROM to now to re-arm.", live=True)
+                    send(f"{live.title(lmode)} STOPPED: {res['stopped']}. Review, then set CRYPTO_STOP_FROM to now to re-arm.", live=True)
                     state["stop_alert"] = datetime.now(ET).date().isoformat()
                 if res["placed"]:
                     send(f"{live.title(lmode)}: bought " + "; ".join(

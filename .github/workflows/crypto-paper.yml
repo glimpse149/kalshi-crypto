@@ -44,6 +44,7 @@ jobs:
           LIVE_MODE: ${{ vars.LIVE_MODE || 'off' }}
           CRYPTO_LIVE_FROM: ${{ vars.CRYPTO_LIVE_FROM }}
           CRYPTO_START_EQUITY: ${{ vars.CRYPTO_START_EQUITY }}
+          CRYPTO_STOP_FROM: ${{ vars.CRYPTO_STOP_FROM }}
           KALSHI_API_KEY_ID: ${{ secrets.KALSHI_API_KEY_ID }}
           KALSHI_PRIVATE_KEY: ${{ secrets.KALSHI_PRIVATE_KEY }}
           KALSHI_DEMO_KEY_ID: ${{ secrets.KALSHI_DEMO_KEY_ID }}

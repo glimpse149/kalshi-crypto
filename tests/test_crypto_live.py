@@ -138,3 +138,21 @@ def test_summary_title_and_crypto_equity(monkeypatch):
 def test_six_live_coins():
     assert live.SERIES == ("KXXRPD-", "KXDOGED-", "KXBTCD-", "KXETHD-", "KXSOLD-", "KXBNBD-")
     assert live.MAX_OPEN_COST == 600 and live.STOP_LOSS == 250
+
+
+def test_manual_trades_count_rearm_keeps_equity_and_cap_follows_equity(monkeypatch):
+    from datetime import date
+    monkeypatch.setenv("CRYPTO_START_EQUITY", "700")
+    # bot 100 + manual 300 on the same ETH market: one settlement, ~$392 lost
+    big = [st("KXETHD-26DEC0719-T1444.99", 0, 392.0, when="2026-12-08T00:00:00Z")]
+    a = FakeAuth(settlements=big)
+    r = live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))
+    assert r["stopped"] and a.sent == []                        # -$392 > $250 stop
+    monkeypatch.setenv("CRYPTO_STOP_FROM", "2026-12-08T00:30Z")  # re-armed after reviewing
+    a = FakeAuth(settlements=big)
+    r = live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))
+    assert r["stopped"] is None and len(a.sent) == 1
+    assert abs(r["cap"] - (700 - 392.11)) < 0.01                 # spend cap = crypto equity, not $600
+    lines = live.summary_lines("live", FakeAuth(settlements=big), SINCE, date(2026, 12, 8))
+    assert "Crypto equity: $307.89 (start $700.00, -392.11)" in lines    # loss still in the equity
+    assert "Room before stop: $250.00" in lines
