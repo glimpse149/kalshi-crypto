@@ -35,7 +35,9 @@ PROD = "https://api.elections.kalshi.com/trade-api/v2"
 DEMO = "https://demo-api.kalshi.co/trade-api/v2"
 SERIES = ("KXXRPD-", "KXDOGED-")          # Dec 7 night: back to XRP/DOGE only (the only coins with an edge in the
                                            # 37-day backtest); BTC/ETH/SOL/BNB returned to paper after the ETH loss.
-                                           # Nothing else in the account is touched or counted.
+COUNTED = ("KXXRPD-", "KXDOGED-", "KXBTCD-", "KXETHD-", "KXSOLD-", "KXBNBD-")
+                                           # P&L, equity, stop and spend cap count every crypto coin ever traded
+                                           # live (incl. the Dec 7 ETH loss), even after it's moved back to paper.
 LIVE_CONTRACTS = 300                       # 2026-12-07: "as many as they can": takes what the book offers at 97-99c,
                                            # up to 300 (XRP showed ~320 available; DOGE is often thinner)
 MIN_PRICE, MAX_PRICE = 0.97, 0.99          # the Rule B band (0.995 cap -> 99c in whole cents)
@@ -166,7 +168,8 @@ def from_env():
 
 
 def mine(ticker: str) -> bool:
-    return (ticker or "").startswith(SERIES)
+    """Counts toward crypto P&L / equity / stop / cap (all coins ever traded live, manual trades included)."""
+    return (ticker or "").startswith(COUNTED)
 
 
 def fee(price: float, contracts: int) -> float:

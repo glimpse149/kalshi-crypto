@@ -158,3 +158,14 @@ def test_manual_trades_count_rearm_keeps_equity_and_cap_follows_equity(monkeypat
     lines = live.summary_lines("live", FakeAuth(settlements=big), SINCE, date(2026, 12, 8))
     assert "Crypto equity: $307.89 (start $700.00, -392.11)" in lines    # loss still in the equity
     assert "Room before stop: $250.00" in lines
+
+
+def test_eth_loss_still_counted_after_eth_moved_to_paper(monkeypatch):
+    from datetime import date
+    monkeypatch.setenv("CRYPTO_START_EQUITY", "700")
+    rows = [st("KXETHD-26DEC0719-T1444.99", 0, 392.0, when="2026-12-08T00:00:00Z"),
+            st("KXXRPD-26DEC0718-T0.7599", 10000, 99.0, when="2026-12-07T23:00:00Z")]
+    lines = live.summary_lines("live", FakeAuth(settlements=rows), SINCE, date(2026, 12, 8))
+    assert any("2 trades · 1 losses" in l for l in lines)
+    assert "Crypto equity: $308.78 (start $700.00, -391.22)" in lines
+    assert not live.mine("KXHIGHNY-26DEC07-B60.5") and live.mine("KXBTCD-26DEC0719-T1")
