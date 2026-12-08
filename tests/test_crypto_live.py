@@ -38,12 +38,14 @@ def test_off_sends_nothing():
     assert live.run("off", a, SINCE, [pick()], book([(0.98, 500)]))["placed"] == [] and a.sent == []
 
 
-def test_buys_100_at_band_prices_only():
+def test_buys_up_to_300_at_band_prices_only():
     a = FakeAuth()
     levels = [(0.96, 30), (0.98, 60), (0.99, 100), (0.995, 500)]   # 96c below the band, 99.5c above it
     r = live.run("live", a, SINCE, [pick()], book(levels))
-    assert a.sent == [("KXXRPD-26DEC0711-T0.7799", "no", 0.99, 100)]
-    assert r["placed"][0]["filled"] == 100
+    assert a.sent == [("KXXRPD-26DEC0711-T0.7799", "no", 0.99, 160)]      # all that's offered in the band
+    a = FakeAuth()
+    live.run("live", a, SINCE, [pick()], book([(0.98, 250), (0.99, 400)]))
+    assert a.sent == [("KXXRPD-26DEC0711-T0.7799", "no", 0.99, 300)]      # capped at 300
 
 
 def test_thin_book_takes_what_is_there():
@@ -67,7 +69,7 @@ def test_open_cost_cap_counts_crypto_only():
     a = FakeAuth(positions=weather)
     live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))
     assert len(a.sent) == 1                                      # weather money doesn't block crypto
-    crypto = [{"ticker": "KXBTCD-26DEC0711-T1", "position_fp": "-100", "market_exposure_dollars": "550.00"}]
+    crypto = [{"ticker": "KXDOGED-26DEC0711-T1", "position_fp": "-300", "market_exposure_dollars": "550.00"}]
     a = FakeAuth(positions=crypto)
     r = live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))
     assert a.sent == [] and r["skipped"][0][1] == "crypto open-cost cap"
@@ -75,7 +77,7 @@ def test_open_cost_cap_counts_crypto_only():
 
 def test_stop_after_200_of_crypto_losses_only():
     two_losses = [st("KXXRPD-26DEC0710-T1", 0, 98.0), st("KXDOGED-26DEC0710-T1", 0, 98.5),
-                  st("KXETHD-26DEC0710-T1", 0, 98.0)]                      # 3 losses (~$295) > $250 stop
+                  st("KXXRPD-26DEC0709-T1", 0, 98.0)]                      # 3 losses (~$295) > $250 stop
     a = FakeAuth(settlements=two_losses)
     r = live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))
     assert a.sent == [] and r["stopped"]
@@ -136,15 +138,15 @@ def test_summary_title_and_crypto_equity(monkeypatch):
 
 
 def test_six_live_coins():
-    assert live.SERIES == ("KXXRPD-", "KXDOGED-", "KXBTCD-", "KXETHD-", "KXSOLD-", "KXBNBD-")
-    assert live.MAX_OPEN_COST == 600 and live.STOP_LOSS == 250
+    assert live.SERIES == ("KXXRPD-", "KXDOGED-")
+    assert live.LIVE_CONTRACTS == 300 and live.MAX_OPEN_COST == 600 and live.STOP_LOSS == 250
 
 
 def test_manual_trades_count_rearm_keeps_equity_and_cap_follows_equity(monkeypatch):
     from datetime import date
     monkeypatch.setenv("CRYPTO_START_EQUITY", "700")
     # bot 100 + manual 300 on the same ETH market: one settlement, ~$392 lost
-    big = [st("KXETHD-26DEC0719-T1444.99", 0, 392.0, when="2026-12-08T00:00:00Z")]
+    big = [st("KXXRPD-26DEC0719-T0.7999", 0, 392.0, when="2026-12-08T00:00:00Z")]
     a = FakeAuth(settlements=big)
     r = live.run("live", a, SINCE, [pick()], book([(0.98, 500)]))
     assert r["stopped"] and a.sent == []                        # -$392 > $250 stop

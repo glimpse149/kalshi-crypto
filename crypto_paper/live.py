@@ -1,4 +1,4 @@
-"""Real-money Rule B on Kalshi: XRP, DOGE, BTC, ETH, SOL, BNB hourly above/below, buy the favorite at 97-99c
+"""Real-money Rule B on Kalshi: XRP + DOGE hourly above/below, buy the favorite at 97-99c
 about 30 minutes before the hour closes, one per coin per hour, hold to settlement.
 
 Turned on Dec 6, 2026 after 5 days / 76 paper trades with 0 losses (+$9.94 at 10 contracts).
@@ -10,7 +10,7 @@ Modes (repository variable LIVE_MODE):
   live  real money: secrets KALSHI_API_KEY_ID / KALSHI_PRIVATE_KEY
 
 Safety limits (enforced here):
-  - up to LIVE_CONTRACTS (100) per order, only at 97-99c, and only what the book offers at that price
+  - up to LIVE_CONTRACTS (300) per order, only at 97-99c, and only what the book offers at that price
     (limit order that expires after ORDER_TTL seconds, so nothing is left resting)
   - one position per coin per hour, never a ticker already held
   - crypto money in open positions capped at MAX_OPEN_COST ($450), so the weather bot's $1,100 stays free
@@ -33,12 +33,13 @@ import requests
 
 PROD = "https://api.elections.kalshi.com/trade-api/v2"
 DEMO = "https://demo-api.kalshi.co/trade-api/v2"
-SERIES = ("KXXRPD-", "KXDOGED-", "KXBTCD-", "KXETHD-", "KXSOLD-", "KXBNBD-")
-                                           # Rule B markets (BTC/ETH/SOL/BNB added Dec 7, 2026 from paper B·coins);
-                                           # nothing else in the account is touched or counted
-LIVE_CONTRACTS = 100                       # 2026-12-06: chosen by Ascencio
+SERIES = ("KXXRPD-", "KXDOGED-")          # Dec 7 night: back to XRP/DOGE only (the only coins with an edge in the
+                                           # 37-day backtest); BTC/ETH/SOL/BNB returned to paper after the ETH loss.
+                                           # Nothing else in the account is touched or counted.
+LIVE_CONTRACTS = 300                       # 2026-12-07: "as many as they can": takes what the book offers at 97-99c,
+                                           # up to 300 (XRP showed ~320 available; DOGE is often thinner)
 MIN_PRICE, MAX_PRICE = 0.97, 0.99          # the Rule B band (0.995 cap -> 99c in whole cents)
-MAX_OPEN_COST = 600.0                      # 2026-12-07: 6 coins x ~$99 in one hour (crypto share $700)
+MAX_OPEN_COST = 600.0                      # 2026-12-07: XRP + DOGE x 300 x ~$0.985 = ~$591 in one hour (share $700)
 STOP_LOSS = 250.0                          # 2026-12-07: ~3 losses (each ~$97-99) now that 6 coins trade
 ORDER_TTL = 60                             # seconds a limit order may rest
 TAKER_RATE = 0.07

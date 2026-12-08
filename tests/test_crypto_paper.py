@@ -85,10 +85,10 @@ def test_fee_matches_kalshi():
 def test_paper_runs_variations_not_live_rule():
     assert bot.RULES["A"]["enabled"] is False and bot.RULES["B"]["enabled"] is False   # B is live money now
     on = [r for r, c in bot.RULES.items() if c.get("enabled", True)]
-    assert on == ["B_WIDE", "B_EXTRA", "B_T15", "B_AGAIN25", "B_AGAIN20", "B_AGAIN", "B_MAKER"]
+    assert on == ["B_COINS", "B_WIDE", "B_EXTRA", "B_T15", "B_AGAIN25", "B_AGAIN20", "B_AGAIN", "B_MAKER"]
     assert all(bot.RULES[r]["contracts"] == 100 for r in on)
     txt = bot.report_text([], datetime(2026, 12, 6).date())
-    assert "B·coins" not in txt and "B·maker" in txt and "Rule A" not in txt and "Rule B ·" not in txt
+    assert "B·coins" in txt and "B·maker" in txt and "Rule A" not in txt and "Rule B ·" not in txt
 
 
 def test_extra_takes_the_strikes_live_skips(monkeypatch):
@@ -171,5 +171,7 @@ def test_again_buys_more_only_when_live_pick_dipped(tmp_path, monkeypatch):
     assert row["contracts"] == 100 and abs(row["price"] - (60 * 0.87 + 40 * 0.89) / 100) < 1e-9   # never above 90c
 
 
-def test_extra_covers_all_live_coins():
-    assert bot.RULES["B_EXTRA"]["series"] == bot.RULES["B"]["series"]
+def test_extra_covers_six_coins_and_coins_rule_is_paper_100():
+    assert bot.RULES["B_EXTRA"]["series"] == ["KXXRPD", "KXDOGED", "KXBTCD", "KXETHD", "KXSOLD", "KXBNBD"]
+    assert bot.RULES["B_COINS"]["series"] == ["KXBTCD", "KXETHD", "KXSOLD", "KXBNBD"]
+    assert bot.RULES["B_COINS"]["contracts"] == 100 and bot.RULES["B"]["series"] == ["KXXRPD", "KXDOGED"]

@@ -63,14 +63,14 @@ RULES = {
     "A": {"label": "Rule A · HYPE ranges, buy YES 5–20¢", "series": ["KXHYPE"], "lo": 0.05, "hi": 0.20,
           "enabled": False, "contracts": 10},
     # Rule B runs with real money (live.py) since Dec 6; its paper copy is off. live.py still uses candidates("B").
-    "B": {"label": "Rule B · XRP/DOGE/BTC/ETH/SOL/BNB above/below, favorite 97–99.5¢",
-          "series": ["KXXRPD", "KXDOGED", "KXBTCD", "KXETHD", "KXSOLD", "KXBNBD"],
+    "B": {"label": "Rule B · XRP/DOGE above/below, favorite 97–99.5¢",
+          "series": ["KXXRPD", "KXDOGED"],
           "lo": 0.97, "hi": 0.995, "enabled": False, "contracts": 100, "pick": "riskiest"},
     # Dec 6, 2026: paper variations of the live Rule B, all 100 contracts, ~30 min before close.
-    # Dec 7: BTC/ETH/SOL/BNB moved to real money (76/76 paper wins, +$152 in ~30h); paper keeps the rest.
-    "B_COINS": {"label": "B·coins · same rule on NEAR/TON/ZEC",
-                "series": ["KXNEARD", "KXTOND", "KXZECD"],
-                "lo": 0.97, "hi": 0.995, "enabled": False, "contracts": 100, "pick": "riskiest"},   # Dec 7: off at Ascencio's request
+    # Dec 7 night: BTC/ETH/SOL/BNB back to paper after a live ETH loss; 37-day backtest had them about break-even.
+    "B_COINS": {"label": "B·coins · same rule on BTC/ETH/SOL/BNB",
+                "series": ["KXBTCD", "KXETHD", "KXSOLD", "KXBNBD"],
+                "lo": 0.97, "hi": 0.995, "enabled": True, "contracts": 100, "pick": "riskiest"},
     "B_WIDE": {"label": "B·wide · XRP/DOGE favorite at 95–97¢", "series": ["KXXRPD", "KXDOGED"],
                "lo": 0.95, "hi": 0.97, "enabled": True, "contracts": 100, "pick": "riskiest"},
     "B_EXTRA": {"label": "B·extra · other 97–99.5¢ strikes (not the live one), all 6 live coins",
