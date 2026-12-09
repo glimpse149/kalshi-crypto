@@ -1,14 +1,5 @@
 {
- "last_run": "2026-12-09T05:45:00-05:00",
+ "last_run": "2026-12-09T06:30:02-05:00",
  "last_report": "2026-12-08",
- "b_picks": [
-  {
-   "coin": "DOGE",
-   "event": "KXDOGED-26DEC0906",
-   "ticker": "KXDOGED-26DEC0906-T0.0499999",
-   "bracket": "$0.05 or above",
-   "side": "no",
-   "close": 1796814000
-  }
- ]
+ "b_picks": []
 }
