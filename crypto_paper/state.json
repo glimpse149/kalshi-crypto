@@ -1,6 +1,15 @@
 {
- "last_run": "2026-12-12T16:45:01-05:00",
+ "last_run": "2026-12-12T17:30:01-05:00",
  "last_report": "2026-12-11",
- "b_picks": [],
+ "b_picks": [
+  {
+   "coin": "XRP",
+   "event": "KXXRPD-26DEC1218",
+   "ticker": "KXXRPD-26DEC1218-T0.7799",
+   "bracket": "$0.77991 or above",
+   "side": "yes",
+   "close": 1797116400
+  }
+ ],
  "stop_alert": "2026-12-12"
 }
