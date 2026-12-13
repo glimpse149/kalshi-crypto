@@ -120,7 +120,10 @@ def test_yes_side_and_order_body_prices():
 def test_from_env_requires_keys_and_start(monkeypatch):
     import pytest
     monkeypatch.setenv("LIVE_MODE", "off")
+    monkeypatch.delenv("KALSHI_API_KEY_ID", raising=False)
     assert live.from_env()[1] is None
+    assert live.title("off") == "🪙 Crypto (live trading OFF)"
+    assert live.run("off", FakeAuth(), SINCE, [pick()], book([(0.98, 500)]))["placed"] == []
     monkeypatch.setenv("LIVE_MODE", "live")
     for k in ("KALSHI_API_KEY_ID", "KALSHI_PRIVATE_KEY", "CRYPTO_LIVE_FROM"):
         monkeypatch.delenv(k, raising=False)

@@ -436,7 +436,7 @@ def main(argv: list[str]) -> None:
             send(f"{live.title()}: can't start: {str(e)[:200]}", live=True)
 
     def live_lines():
-        if lmode in ("demo", "live") and auth:
+        if auth:      # also when LIVE_MODE=off: read-only record, no orders
             return "\n\n" + "\n".join(live.summary_lines(lmode, auth, since, datetime.now(ET).date()))
         return ""
 

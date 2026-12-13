@@ -153,7 +153,9 @@ def from_env():
     if since_dt and since_dt.tzinfo is None:
         since_dt = since_dt.replace(tzinfo=timezone.utc)
     if mode == "off":
-        return mode, None, since_dt
+        # read-only: keep reporting the real-money record (no orders are ever sent in "off")
+        kid, pem = os.environ.get("KALSHI_API_KEY_ID"), os.environ.get("KALSHI_PRIVATE_KEY")
+        return mode, (AuthClient(PROD, kid, pem) if kid and pem and since_dt else None), since_dt
     if mode == "demo":
         base, kid, pem = DEMO, os.environ.get("KALSHI_DEMO_KEY_ID"), os.environ.get("KALSHI_DEMO_PRIVATE_KEY")
     elif mode == "live":
@@ -270,7 +272,7 @@ def run(mode: str, auth, since: datetime, picks: list[dict], ask_levels, log=pri
 
 def title(mode: str = "live") -> str:
     """Message title. The weather bot's Telegram is real money only, so live needs no label."""
-    return "🪙 Crypto" + (" (DEMO)" if mode == "demo" else "")
+    return "🪙 Crypto" + {"demo": " (DEMO)", "off": " (live trading OFF)"}.get(mode, "")
 
 
 def stop_from(since: datetime) -> datetime:
