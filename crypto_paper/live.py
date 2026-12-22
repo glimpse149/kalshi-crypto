@@ -285,7 +285,7 @@ def run(mode: str, auth, since: datetime, picks: list[dict], ask_levels, log=pri
 
 def title(mode: str = "live") -> str:
     """Message title. The weather bot's Telegram is real money only, so live needs no label."""
-    return "🪙 Crypto" + {"demo": " (DEMO)", "off": " (live trading OFF)"}.get(mode, "")
+    return "🪙 Crypto" + {"demo": " (DEMO)", "off": " (manual trades)"}.get(mode, "")
 
 
 def stop_from(since: datetime) -> datetime:
@@ -325,6 +325,15 @@ def summary_lines(mode: str, auth, since: datetime, day_et) -> list[str]:
     out.append(f"Today: ${sum(r['pnl'] for r in today):+.2f} · {w} won / {len(today) - w} lost")
     out.append(f"Since {since.astimezone(et):%b %-d}: ${pnl:+.2f} on {len(rows)} trades · "
                f"{sum(not r['won'] for r in rows)} losses · open now {sum(1 for p in positions if mine(p.get('ticker')) and _num(p, 'position_fp', 'position'))}")
+    if mode == "off":   # Dec 21: weather bot cancelled, live crypto off -> whole-account balance, no equity/stop
+        try:
+            from .ledger import open_value
+            cash = auth.balance()
+            op = open_value(positions)
+            out.append(f"Account balance: ${cash + op:,.2f} (cash ${cash:,.2f} + open ${op:,.2f})")
+        except Exception as e:
+            out.append(f"Balance unreadable: {str(e)[:120]}")
+        return out
     se = start_equity()
     if se is not None:
         out.append(f"Crypto equity: ${se + pnl:.2f} (start ${se:.2f}, {pnl:+.2f})")

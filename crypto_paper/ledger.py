@@ -1,4 +1,5 @@
 """Daily account ledger (Dec 21, 2026 on): one row per day (Eastern time) in daily_ledger.csv.
+Weather bot cancelled Dec 21: the ledger tracks the whole account and the (manual) crypto trades.
 
 For each finished day it records, from Kalshi's own records (bot and manual trades alike):
   - realized P&L of markets that settled that day, split weather / crypto / other
@@ -20,10 +21,10 @@ from zoneinfo import ZoneInfo
 ET = ZoneInfo("America/New_York")
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEDGER = os.path.join(HERE, "daily_ledger.csv")
-FIELDS = ["date", "pnl_total", "pnl_weather", "pnl_crypto", "pnl_other", "settled", "won", "lost",
+FIELDS = ["date", "pnl_total", "pnl_crypto", "pnl_crypto_15m", "pnl_crypto_hourly", "pnl_other",
+          "settled", "won", "lost",
           "orders", "contracts", "cash", "open_cost", "account_value", "change_vs_prev_day", "recorded_at"]
 
-WEATHER = ("KXHIGH", "KXLOW")
 # every Kalshi crypto series: hourly above/below, hourly ranges, 15-minute up/down (any coin)
 CRYPTO = ("KXBTC", "KXETH", "KXSOL", "KXXRP", "KXRIPPLE", "KXDOGE", "KXHYPE", "KXBNB", "KXADA",
           "KXTON", "KXZEC", "KXBCH", "KXNEAR", "KXCRYPTO")
@@ -31,10 +32,8 @@ CRYPTO = ("KXBTC", "KXETH", "KXSOL", "KXXRP", "KXRIPPLE", "KXDOGE", "KXHYPE", "K
 
 def category(ticker: str) -> str:
     t = (ticker or "").upper()
-    if t.startswith(WEATHER):
-        return "weather"
     if t.startswith(CRYPTO):
-        return "crypto"
+        return "crypto_15m" if "15M-" in t else "crypto_hourly"
     return "other"
 
 
@@ -67,9 +66,15 @@ def day_bounds(day: date) -> tuple[int, int]:
     return int(start.timestamp()), int((start + timedelta(days=1)).timestamp())
 
 
+def open_value(positions) -> float:
+    """Open positions at cost."""
+    return sum(_dollars(p, "market_exposure") or _dollars(p, "total_cost")
+               for p in positions if _num(p, "position_fp", "position"))
+
+
 def build_day(auth, day: date) -> dict:
     lo, hi = day_bounds(day)
-    pnl = {"weather": 0.0, "crypto": 0.0, "other": 0.0}
+    pnl = {"crypto_15m": 0.0, "crypto_hourly": 0.0, "other": 0.0}
     settled = won = lost = 0
     for s in auth.settlements():
         w = _when(s, "settled_time", "ts")
@@ -88,12 +93,10 @@ def build_day(auth, day: date) -> dict:
         orders.add(f.get("order_id") or f.get("trade_id"))
         contracts += _num(f, "count_fp", "count")
     cash = auth.balance()
-    open_cost = 0.0
-    for p in auth.positions():
-        if _num(p, "position_fp", "position"):
-            open_cost += _dollars(p, "market_exposure") or _dollars(p, "total_cost")
+    open_cost = open_value(auth.positions())
     return {"date": day.isoformat(), "pnl_total": round(sum(pnl.values()), 2),
-            "pnl_weather": round(pnl["weather"], 2), "pnl_crypto": round(pnl["crypto"], 2),
+            "pnl_crypto": round(pnl["crypto_15m"] + pnl["crypto_hourly"], 2),
+            "pnl_crypto_15m": round(pnl["crypto_15m"], 2), "pnl_crypto_hourly": round(pnl["crypto_hourly"], 2),
             "pnl_other": round(pnl["other"], 2), "settled": settled, "won": won, "lost": lost,
             "orders": len(orders), "contracts": round(contracts),
             "cash": round(cash, 2), "open_cost": round(open_cost, 2),
@@ -137,15 +140,15 @@ def message(row: dict, rows: list[dict], final: bool = True) -> str:
     d = date.fromisoformat(row["date"])
     head = f"📒 Daily ledger — {d:%a %b %-d}" + ("" if final else " (so far today)")
     out = [head,
-           f"P&L: {money(float(row['pnl_total']))}  (weather {money(float(row['pnl_weather']))} · "
-           f"crypto {money(float(row['pnl_crypto']))}" +
-           (f" · other {money(float(row['pnl_other']))}" if float(row["pnl_other"]) else "") + ")",
+           f"Account balance: ${float(row['account_value']):,.2f}  (cash ${float(row['cash']):,.2f} + open "
+           f"${float(row['open_cost']):,.2f})",
+           f"Crypto P&L: {money(float(row['pnl_crypto']))}  (15-min {money(float(row['pnl_crypto_15m']))} · "
+           f"hourly {money(float(row['pnl_crypto_hourly']))})" +
+           (f" · other markets {money(float(row['pnl_other']))}" if float(row["pnl_other"]) else ""),
            f"Settled: {row['settled']} ({row['won']} won / {row['lost']} lost) · Orders: {row['orders']} "
-           f"({row['contracts']} contracts)",
-           f"Account: ${float(row['account_value']):,.2f}  (cash ${float(row['cash']):,.2f} + open "
-           f"${float(row['open_cost']):,.2f})"]
+           f"({row['contracts']} contracts)"]
     if row.get("change_vs_prev_day") not in (None, ""):
-        out.append(f"Change vs previous day: {money(float(row['change_vs_prev_day']))}")
+        out.insert(2, f"Balance change vs previous day: {money(float(row['change_vs_prev_day']))}")
     hist = rows if final else rows + [row]
     for n in (7, 30, 60, 90):
         t, k = totals(hist, d, n)
@@ -162,6 +165,6 @@ def history_message(rows: list[dict], today: date) -> str:
     last = rows[-10:]
     if last:
         out.append("")
-        out += [f"{r['date']}: {money(float(r['pnl_total']))} · {r['settled']} settled · "
-                f"acct ${float(r['account_value']):,.2f}" for r in last]
+        out += [f"{r['date']}: {money(float(r['pnl_total']))} · {r['settled']} trades "
+                f"({r['won']}W/{r['lost']}L) · balance ${float(r['account_value']):,.2f}" for r in last]
     return "\n".join(out)

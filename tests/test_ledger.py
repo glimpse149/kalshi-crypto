@@ -31,7 +31,8 @@ def test_day_split_and_history(tmp_path):
     for f in fills: f["ts"] = lo + 3600
     pos = [{"ticker": "KXHIGHNY-26DEC22-B41.5", "position_fp": "-30", "market_exposure_dollars": "29.40"}]
     row = ledger.build_day(FakeAuth(sets, fills, 1000.0, pos), day)
-    assert row["pnl_weather"] == 0.5 and row["pnl_crypto"] == round(-50.1 + 0.9, 2)
+    assert row["pnl_other"] == 0.5 and row["pnl_crypto"] == round(-50.1 + 0.9, 2)
+    assert row["pnl_crypto_15m"] == -50.1 and row["pnl_crypto_hourly"] == 0.9
     assert row["settled"] == 3 and row["won"] == 2 and row["lost"] == 1
     assert row["orders"] == 2 and row["contracts"] == 150 and row["account_value"] == 1029.4
     rows = ledger.append(row, p)
@@ -45,7 +46,7 @@ def test_day_split_and_history(tmp_path):
 
 
 def test_categories():
-    assert ledger.category("KXHIGHDEN-26DEC08-B36.5") == "weather"
-    assert ledger.category("KXBTC15M-26DEC211930-30") == "crypto"
-    assert ledger.category("KXBTC-26DEC2119-B60150") == "crypto"
+    assert ledger.category("KXHIGHDEN-26DEC08-B36.5") == "other"
+    assert ledger.category("KXBTC15M-26DEC211930-30") == "crypto_15m"
+    assert ledger.category("KXBTC-26DEC2119-B60150") == "crypto_hourly"
     assert ledger.category("KXNBAGAME-26DEC21-LAL") == "other"
