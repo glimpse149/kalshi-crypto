@@ -550,7 +550,8 @@ def main(argv: list[str]) -> None:
 
     if now_et.hour >= REPORT_HOUR_ET and state.get("last_report") != now_et.date().isoformat():
         send(report_text(rows, now_et.date()))
-        if live_lines():
+        # Dec 22, 2026: with live trading off, the daily ledger is the only real-money message
+        if lmode != "off" and live_lines():
             send(live_lines().strip(), live=True)
         state["last_report"] = now_et.date().isoformat()
     state["last_run"] = now_et.isoformat(timespec="seconds")
