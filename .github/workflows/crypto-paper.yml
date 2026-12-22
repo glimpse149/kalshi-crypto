@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "run, report, dry, or check (test API keys)"
+        description: "run, report, dry, check (test API keys), ledger (today so far), history (7/30/60/90 days)"
         required: false
         default: "run"
 
@@ -55,7 +55,7 @@ jobs:
         run: |
           git config user.name "crypto-paper"
           git config user.email "crypto-paper@users.noreply.github.com"
-          git add crypto_paper/trades.csv crypto_paper/state.json 2>/dev/null || true
+          git add crypto_paper/trades.csv crypto_paper/state.json crypto_paper/daily_ledger.csv 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "crypto paper $(date -u +%FT%H:%M)"
           for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((RANDOM % 10 + 5)); done

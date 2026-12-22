@@ -35,7 +35,10 @@ PROD = "https://api.elections.kalshi.com/trade-api/v2"
 DEMO = "https://demo-api.kalshi.co/trade-api/v2"
 SERIES = ("KXXRPD-", "KXDOGED-")          # Dec 7 night: back to XRP/DOGE only (the only coins with an edge in the
                                            # 37-day backtest); BTC/ETH/SOL/BNB returned to paper after the ETH loss.
-COUNTED = ("KXXRPD-", "KXDOGED-", "KXBTCD-", "KXETHD-", "KXSOLD-", "KXBNBD-")
+# Dec 21, 2026: every crypto market (hourly above/below, hourly ranges, 15-minute up/down), so manual
+# trades on any of them show in the crypto summary. Same list the daily ledger uses.
+COUNTED = ("KXBTC", "KXETH", "KXSOL", "KXXRP", "KXRIPPLE", "KXDOGE", "KXHYPE", "KXBNB", "KXADA",
+           "KXTON", "KXZEC", "KXBCH", "KXNEAR", "KXCRYPTO")
                                            # P&L, equity, stop and spend cap count every crypto coin ever traded
                                            # live (incl. the Dec 7 ETH loss), even after it's moved back to paper.
 LIVE_CONTRACTS = 300                       # 2026-12-07: "as many as they can": takes what the book offers at 97-99c,
@@ -127,6 +130,16 @@ class AuthClient:
 
     def settlements(self) -> list[dict]:
         return self._paged("/portfolio/settlements", "settlements")
+
+    def fills(self, min_ts: int, max_ts: int) -> list[dict]:
+        out, cursor = [], None
+        while True:
+            q = {"min_ts": min_ts, "max_ts": max_ts, "limit": 200, **({"cursor": cursor} if cursor else {})}
+            d = self.request("GET", "/portfolio/fills", params=q)
+            out += d.get("fills") or []
+            cursor = d.get("cursor")
+            if not cursor or not d.get("fills"):
+                return out
 
     def resting_orders(self) -> list[dict]:
         return self.request("GET", "/portfolio/orders", params={"status": "resting", "limit": 200}).get("orders") or []

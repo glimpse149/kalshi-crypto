@@ -440,6 +440,20 @@ def main(argv: list[str]) -> None:
             return "\n\n" + "\n".join(live.summary_lines(lmode, auth, since, datetime.now(ET).date()))
         return ""
 
+    from . import ledger
+    if cmd in ("ledger", "history"):
+        if not auth:
+            send("📒 Ledger: no Kalshi keys in use, can't read the account.", live=True); return
+        today = datetime.now(ET).date()
+        try:
+            if cmd == "ledger":
+                send(ledger.message(ledger.build_day(auth, today), ledger.load(), final=False), live=True)
+            else:
+                send(ledger.history_message(ledger.load(), today), live=True)
+        except Exception as e:
+            send(f"📒 Ledger failed: {str(e)[:200]}", live=True)
+        return
+
     if cmd == "check":
         if not auth:
             send(f"{live.title()} check: LIVE_MODE={lmode}, no keys in use.", live=True); return
@@ -523,6 +537,17 @@ def main(argv: list[str]) -> None:
 
     # daily report: first run at/after 9pm ET that hasn't reported today
     now_et = datetime.now(ET)
+    # daily ledger: on the first run after midnight ET, record the day that just ended (Dec 21, 2026 on)
+    yday = (now_et - timedelta(days=1)).date()
+    if auth and yday.isoformat() >= "2026-12-21" and state.get("last_ledger") != yday.isoformat():
+        try:
+            row = ledger.build_day(auth, yday)
+            rows = ledger.append(row)
+            send(ledger.message(row, rows), live=True)
+            state["last_ledger"] = yday.isoformat()
+        except Exception as e:
+            print(f"ledger failed: {e}")
+
     if now_et.hour >= REPORT_HOUR_ET and state.get("last_report") != now_et.date().isoformat():
         send(report_text(rows, now_et.date()))
         if live_lines():
