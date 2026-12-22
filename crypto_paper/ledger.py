@@ -137,24 +137,21 @@ def totals(rows: list[dict], upto: date, days: int) -> tuple[float, int]:
 
 
 def message(row: dict, rows: list[dict], final: bool = True) -> str:
+    """Dec 22, 2026 layout: balance (one number), that day's P&L with its split, settled, last 7 days."""
     d = date.fromisoformat(row["date"])
-    head = f"📒 Daily ledger — {d:%a %b %-d}" + ("" if final else " (so far today)")
-    out = [head,
-           f"Account balance: ${float(row['account_value']):,.2f}  (cash ${float(row['cash']):,.2f} + open "
-           f"${float(row['open_cost']):,.2f})",
-           f"Crypto P&L: {money(float(row['pnl_crypto']))}  (15-min {money(float(row['pnl_crypto_15m']))} · "
-           f"hourly {money(float(row['pnl_crypto_hourly']))})" +
-           (f" · other markets {money(float(row['pnl_other']))}" if float(row["pnl_other"]) else ""),
-           f"Settled: {row['settled']} ({row['won']} won / {row['lost']} lost) · Orders: {row['orders']} "
-           f"({row['contracts']} contracts)"]
-    if row.get("change_vs_prev_day") not in (None, ""):
-        out.insert(2, f"Balance change vs previous day: {money(float(row['change_vs_prev_day']))}")
-    hist = rows if final else rows + [row]
-    for n in (7, 30, 60, 90):
-        t, k = totals(hist, d, n)
-        if k >= 2 or n == 7:
-            out.append(f"Last {n} days: {money(t)} over {k} recorded day{'s' if k != 1 else ''}")
-    return "\n".join(out)
+    hist = [r for r in rows if r["date"] != row["date"]] + [row]
+    t7, _ = totals(hist, d, 7)
+    split = [f"15-min {money(float(row['pnl_crypto_15m']))}", f"hourly {money(float(row['pnl_crypto_hourly']))}"]
+    if float(row["pnl_other"]):
+        split.append(f"other {money(float(row['pnl_other']))}")
+    return "\n".join([
+        f"📒 Daily ledger — {d:%a %b %-d}" + ("" if final else " (so far today)"),
+        f"Account balance: ${float(row['account_value']):,.2f}",
+        f"Day P&L: {money(float(row['pnl_total']))}  ({' · '.join(split)})",
+        f"Settled: {row['settled']} ({row['won']} won / {row['lost']} lost) · Orders: {row['orders']} "
+        f"({row['contracts']} contracts)",
+        f"Last 7 days: {money(t7)}",
+    ])
 
 
 def history_message(rows: list[dict], today: date) -> str:

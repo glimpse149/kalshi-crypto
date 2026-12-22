@@ -41,7 +41,10 @@ def test_day_split_and_history(tmp_path):
     assert rows[-1]["change_vs_prev_day"] == 20.6
     assert len(ledger.load(p)) == 2
     msg = ledger.message(rows[-1], rows)
-    assert "📒 Daily ledger — Tue Dec 22" in msg and "Last 7 days: −$28.10 over 2" in msg
+    assert msg.splitlines() == [
+        "📒 Daily ledger — Tue Dec 22", "Account balance: $1,050.00",
+        "Day P&L: +$20.60  (15-min −$50.10 · hourly +$0.90 · other +$0.50)",
+        "Settled: 3 (2 won / 1 lost) · Orders: 2 (150 contracts)", "Last 7 days: −$28.10"]
     assert "Last 30 days" in ledger.history_message(rows, date(2026, 12, 22))
 
 
